@@ -1,1 +1,21 @@
+{
+  "name": "KASA BENDE – Finans ve Muhasebe",
+  "short_name": "KASA BENDE",
+  "description": "Gelir, gider, kasa, banka, borç, alacak ve bütçe yönetim uygulaması.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
 
