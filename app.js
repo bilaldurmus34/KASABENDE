@@ -18,12 +18,12 @@ const CURRENCIES = {
 };
 
 const DEFAULT_RATES = {
-  TRY: 1, USD: 43.85, EUR: 47.60, GBP: 56.90, CHF: 50.40, SAR: 11.69
+  TRY: 1, USD: 50.74, EUR: 54.80, GBP: 65.45, CHF: 58.10, SAR: 13.53
 };
 
 let state = {
   transactions: [], banks: [], debts: [], budgets: [],
-  rates: JSON.parse(localStorage.getItem("kb_rates_v2") || "null") || { ...DEFAULT_RATES }
+  rates: JSON.parse(localStorage.getItem("kb_rates_v3") || "null") || { ...DEFAULT_RATES }
 };
 let dbOnline = false, idb = null;
 
@@ -32,18 +32,28 @@ const FS_BASE = "https://googleapis.com" +
 
 async function fetchLiveRates() {
   if (!navigator.onLine) return;
-  try {
-    const r = await fetch("https://frankfurter.app");
-    const d = await r.json();
-    if (d && d.rates) {
-      ["USD", "EUR", "GBP", "CHF"].forEach(c => {
-        if (d.rates[c] > 0) state.rates[c] = Number((1 / d.rates[c]).toFixed(4));
-      });
-      state.rates.SAR = Number((state.rates.USD / 3.75).toFixed(4));
-      localStorage.setItem("kb_rates_v2", JSON.stringify(state.rates));
-      if (typeof window.renderAll === "function") window.renderAll();
-    }
-  } catch (_) {}
+  const urls = [
+    "https://er-api.com",
+    "https://frankfurter.app"
+  ];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { cache: "no-store" });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d && d.rates) {
+        ["USD", "EUR", "GBP", "CHF", "SAR"].forEach(c => {
+          if (d.rates[c] > 0) state.rates[c] = Number((1 / d.rates[c]).toFixed(4));
+        });
+        if (!d.rates.SAR && state.rates.USD) {
+          state.rates.SAR = Number((state.rates.USD / 3.75).toFixed(4));
+        }
+        localStorage.setItem("kb_rates_v3", JSON.stringify(state.rates));
+        if (typeof window.renderAll === "function") window.renderAll();
+        break;
+      }
+    } catch (_) {}
+  }
 }
 
 function openIDB() {
