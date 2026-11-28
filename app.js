@@ -70,16 +70,17 @@ async function connectFirebase() {
     if (!window.firebase) return;
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     db = firebase.firestore();
-    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {}
     await syncFromFS();
     await flushQueue();
     dbOnline = true;
     updateNetUI(true);
-  } catch (_) {
+  } catch (e) {
+    console.warn("Firestore bağlantı detayı:", e.message);
     dbOnline = false;
     updateNetUI(false);
   }
 }
+
 
 async function persistRecord(col, rec) {
   await idbPut(col, rec);
