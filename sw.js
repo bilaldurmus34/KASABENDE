@@ -1,10 +1,10 @@
-const CACHE_NAME = "kasabende-v1";
+const CACHE_NAME = "kasabende-v2";
 const ASSETS = [
   "./",
   "./index.html",
+  "./style.css",
   "./manifest.json",
-  "./icon.png",
-  "./gizlilik.html"
+  "./icon.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -27,12 +27,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return (
-        cached ||
-        fetch(event.request).catch(() => caches.match("./index.html"))
-      );
-    })
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
