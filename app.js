@@ -28,7 +28,7 @@ let db = null, idb = null;
 async function fetchLiveRates() {
   if (!navigator.onLine) return;
   try {
-    const r = await fetch("https://er-api.com");
+    const r = await fetch("https://er-api.com", { cache: "no-store" });
     const d = await r.json();
     if (d && d.rates) {
       ["USD", "EUR", "GBP", "CHF", "SAR"].forEach(c => {
@@ -39,6 +39,7 @@ async function fetchLiveRates() {
     }
   } catch (_) {}
 }
+
 
 function openIDB() {
   return new Promise((res, rej) => {
