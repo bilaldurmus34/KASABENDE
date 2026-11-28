@@ -20,10 +20,25 @@ const CURRENCIES = {
 let state = {
   transactions: [], banks: [], debts: [], budgets: [],
   rates: JSON.parse(localStorage.getItem("kb_rates") || "null") || {
-    TRY: 1, USD: 38.5, EUR: 41.8, GBP: 49.2, CHF: 43.5, SAR: 10.26
+    TRY: 1, USD: 42.5, EUR: 45.2, GBP: 53.8, CHF: 47.9, SAR: 11.33
   }
 };
-let db = null, idb = null, fsApi = null;
+let db = null, idb = null;
+
+async function fetchLiveRates() {
+  if (!navigator.onLine) return;
+  try {
+    const r = await fetch("https://er-api.com");
+    const d = await r.json();
+    if (d && d.rates) {
+      ["USD", "EUR", "GBP", "CHF", "SAR"].forEach(c => {
+        if (d.rates[c] > 0) state.rates[c] = Number((1 / d.rates[c]).toFixed(4));
+      });
+      localStorage.setItem("kb_rates", JSON.stringify(state.rates));
+      if (typeof window.renderAll === "function") window.renderAll();
+    }
+  } catch (_) {}
+}
 
 function openIDB() {
   return new Promise((res, rej) => {
@@ -31,9 +46,7 @@ function openIDB() {
     r.onupgradeneeded = e => {
       const d = e.target.result;
       ["transactions", "banks", "debts", "budgets", "syncQueue"].forEach(s => {
-        if (!d.objectStoreNames.contains(s)) {
-          d.createObjectStore(s, { keyPath: "id" });
-        }
+        if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
       });
     };
     r.onsuccess = e => { idb = e.target.result; res(idb); };
@@ -47,14 +60,12 @@ const idbPut = (s, it) => new Promise(res => {
   tx.objectStore(s).put(it);
   tx.oncomplete = () => res();
 });
-
 const idbDel = (s, id) => new Promise(res => {
   if (!idb) return res();
   const tx = idb.transaction(s, "readwrite");
   tx.objectStore(s).delete(id);
   tx.oncomplete = () => res();
 });
-
 const idbAll = (s) => new Promise(res => {
   if (!idb) return res([]);
   const r = idb.transaction(s, "readonly").objectStore(s).getAll();
@@ -64,64 +75,49 @@ const idbAll = (s) => new Promise(res => {
 
 async function connectFirebase() {
   updateNetUI(false);
+  fetchLiveRates();
   try {
-    const appMod = await import(
-      "https://gstatic.com"
-    );
-    fsApi = await import(
-      "https://gstatic.com"
-    );
-    const app = appMod.initializeApp(firebaseConfig);
-    db = fsApi.getFirestore(app);
-    try { await fsApi.enableIndexedDbPersistence(db); } catch (_) {}
+    if (!window.firebase) return;
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {}
     await syncFromFS();
     await flushQueue();
     updateNetUI(true);
-  } catch (e) {
-    db = null;
-    updateNetUI(false);
-  }
+  } catch (_) { db = null; updateNetUI(false); }
 }
 
 async function persistRecord(col, rec) {
   await idbPut(col, rec);
-  if (db && fsApi && navigator.onLine) {
-    try {
-      await fsApi.setDoc(fsApi.doc(db, "kb_" + col, rec.id), rec);
-      return;
-    } catch (_) {}
+  if (db && navigator.onLine) {
+    try { await db.collection("kb_" + col).doc(rec.id).set(rec); return; } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + rec.id, act: "put", col, rec });
 }
+
 async function removeRecord(col, id) {
   await idbDel(col, id);
-  if (db && fsApi && navigator.onLine) {
-    try {
-      await fsApi.deleteDoc(fsApi.doc(db, "kb_" + col, id));
-      return;
-    } catch (_) {}
+  if (db && navigator.onLine) {
+    try { await db.collection("kb_" + col).doc(id).delete(); return; } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + id, act: "del", col, docId: id });
 }
 
 async function flushQueue() {
-  if (!db || !fsApi || !navigator.onLine) return;
+  if (!db || !navigator.onLine) return;
   for (const q of await idbAll("syncQueue")) {
     try {
-      if (q.act === "put") {
-        await fsApi.setDoc(fsApi.doc(db, "kb_" + q.col, q.rec.id), q.rec);
-      } else {
-        await fsApi.deleteDoc(fsApi.doc(db, "kb_" + q.col, q.docId));
-      }
+      if (q.act === "put") await db.collection("kb_" + q.col).doc(q.rec.id).set(q.rec);
+      else await db.collection("kb_" + q.col).doc(q.docId).delete();
       await idbDel("syncQueue", q.id);
     } catch (_) {}
   }
 }
 
 async function syncFromFS() {
-  if (!db || !fsApi || !navigator.onLine) return;
+  if (!db || !navigator.onLine) return;
   for (const col of ["transactions", "banks", "debts", "budgets"]) {
-    const snap = await fsApi.getDocs(fsApi.collection(db, "kb_" + col));
+    const snap = await db.collection("kb_" + col).get();
     if (!snap.empty) {
       const arr = [];
       for (const d of snap.docs) { arr.push(d.data()); await idbPut(col, d.data()); }
@@ -131,16 +127,12 @@ async function syncFromFS() {
 }
 
 function updateNetUI(fbOk = !!db) {
-  const dot = document.getElementById("netDot");
-  const txt = document.getElementById("netText");
-  if (navigator.onLine && fbOk) {
-    dot.className = "dot on"; txt.textContent = "Çevrimiçi • Firestore";
-  } else if (navigator.onLine) {
-    dot.className = "dot on"; txt.textContent = "Çevrimiçi • IndexedDB";
-  } else {
-    dot.className = "dot"; txt.textContent = "Çevrimdışı • IndexedDB";
-  }
+  const dot = document.getElementById("netDot"), txt = document.getElementById("netText");
+  if (navigator.onLine && fbOk) { dot.className = "dot on"; txt.textContent = "Çevrimiçi • Firestore"; }
+  else if (navigator.onLine) { dot.className = "dot on"; txt.textContent = "Çevrimiçi • IndexedDB"; }
+  else { dot.className = "dot"; txt.textContent = "Çevrimdışı • IndexedDB"; }
 }
+
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const toBase = (a, c) =>
