@@ -62,15 +62,25 @@ const idbAll = (s) => new Promise(res => {
 async function connectFirebase() {
   updateNetUI(false);
   try {
-    const base = ["https://gstatic.com", "firebasejs", "10.12.2"].join("/");
-    const appMod = await import(base + "/firebase-app.js");
-    fsApi = await import(base + "/firebase-firestore.js");
+    const appMod = await import(
+      "https://gstatic.com"
+    );
+    fsApi = await import(
+      "https://gstatic.com"
+    );
     const app = appMod.initializeApp(firebaseConfig);
     db = fsApi.getFirestore(app);
     try { await fsApi.enableIndexedDbPersistence(db); } catch (_) {}
     await syncFromFS();
     await flushQueue();
     updateNetUI(true);
+  } catch (e) {
+    console.warn("Firestore uyarısı:", e);
+    db = null;
+    updateNetUI(false);
+  }
+}
+
   } catch (_) { db = null; updateNetUI(false); }
 }
 
