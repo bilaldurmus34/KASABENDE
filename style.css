@@ -23,7 +23,13 @@ aside {
   border-bottom:1px solid var(--brd);
 }
 .logo {
-  width:32px; height:32px; border-radius:8px;
+  width: 44px; height: 44px; border-radius: 10px;
+  overflow: hidden; flex-shrink: 0; background: #070b14;
+}
+.logo img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+
   background:linear-gradient(135deg,var(--pri),var(--acc));
   display:grid; place-items:center;
   font-weight:900; color:#050811;
