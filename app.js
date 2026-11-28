@@ -27,16 +27,6 @@ let state = {
 };
 let dbOnline = false, idb = null;
 
-const FS_BASE = [
-  "https://googleapis.com",
-  "v1",
-  "projects",
-  firebaseConfig.projectId,
-  "databases",
-  "(default)",
-  "documents"
-].join("/");
-
 function openIDB() {
   return new Promise((res, rej) => {
     const r = indexedDB.open("KasaBendeDB", 1);
@@ -59,14 +49,12 @@ const idbPut = (s, it) => new Promise(res => {
   tx.objectStore(s).put(it);
   tx.oncomplete = () => res();
 });
-
 const idbDel = (s, id) => new Promise(res => {
   if (!idb) return res();
   const tx = idb.transaction(s, "readwrite");
   tx.objectStore(s).delete(id);
   tx.oncomplete = () => res();
 });
-
 const idbAll = (s) => new Promise(res => {
   if (!idb) return res([]);
   const r = idb.transaction(s, "readonly").objectStore(s).getAll();
@@ -74,32 +62,15 @@ const idbAll = (s) => new Promise(res => {
   r.onerror = () => res([]);
 });
 
-function docUrl(col, id) {
-  const parts = [FS_BASE, "kb_" + col];
-  if (id) parts.push(encodeURIComponent(id));
-  return parts.join("/") + "?key=" + encodeURIComponent(firebaseConfig.apiKey);
-}
-
-async function fsWrite(col, rec) {
-  const res = await fetch(docUrl(col, rec.id), {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fields: { payload: { stringValue: JSON.stringify(rec) } }
-    })
-  });
-  return res.ok;
-}
-
-async function fsRemove(col, id) {
-  const res = await fetch(docUrl(col, id), { method: "DELETE" });
-  return res.ok;
-}
+let db = null;
 
 async function connectFirebase() {
   updateNetUI(false);
-  if (!navigator.onLine) return;
   try {
+    if (!window.firebase) return;
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {}
     await syncFromFS();
     await flushQueue();
     dbOnline = true;
@@ -112,13 +83,12 @@ async function connectFirebase() {
 
 async function persistRecord(col, rec) {
   await idbPut(col, rec);
-  if (navigator.onLine) {
+  if (db && navigator.onLine) {
     try {
-      if (await fsWrite(col, rec)) {
-        dbOnline = true;
-        updateNetUI(true);
-        return;
-      }
+      await db.collection("kb_" + col).doc(rec.id).set(rec);
+      dbOnline = true;
+      updateNetUI(true);
+      return;
     } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + rec.id, act: "put", col, rec });
@@ -126,44 +96,40 @@ async function persistRecord(col, rec) {
 
 async function removeRecord(col, id) {
   await idbDel(col, id);
-  if (navigator.onLine) {
+  if (db && navigator.onLine) {
     try {
-      if (await fsRemove(col, id)) {
-        dbOnline = true;
-        updateNetUI(true);
-        return;
-      }
+      await db.collection("kb_" + col).doc(id).delete();
+      dbOnline = true;
+      updateNetUI(true);
+      return;
     } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + id, act: "del", col, docId: id });
 }
 
 async function flushQueue() {
-  if (!navigator.onLine) return;
+  if (!db || !navigator.onLine) return;
   for (const q of await idbAll("syncQueue")) {
     try {
-      const ok = q.act === "put"
-        ? await fsWrite(q.col, q.rec)
-        : await fsRemove(q.col, q.docId);
-      if (ok) await idbDel("syncQueue", q.id);
+      if (q.act === "put") {
+        await db.collection("kb_" + q.col).doc(q.rec.id).set(q.rec);
+      } else {
+        await db.collection("kb_" + q.col).doc(q.docId).delete();
+      }
+      await idbDel("syncQueue", q.id);
     } catch (_) {}
   }
 }
 
 async function syncFromFS() {
+  if (!db || !navigator.onLine) return;
   for (const col of ["transactions", "banks", "debts", "budgets"]) {
-    const res = await fetch(docUrl(col));
-    if (!res.ok) throw new Error("FS_ERR");
-    const data = await res.json();
-    if (data.documents) {
+    const snap = await db.collection("kb_" + col).get();
+    if (!snap.empty) {
       const arr = [];
-      for (const d of data.documents) {
-        const raw = d.fields?.payload?.stringValue;
-        if (raw) {
-          const obj = JSON.parse(raw);
-          arr.push(obj);
-          await idbPut(col, obj);
-        }
+      for (const d of snap.docs) {
+        arr.push(d.data());
+        await idbPut(col, d.data());
       }
       state[col] = arr;
     }
