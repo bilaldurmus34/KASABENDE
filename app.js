@@ -27,34 +27,15 @@ let state = {
 };
 let dbOnline = false, idb = null;
 
-const FS_BASE = "https://googleapis.com" +
-  firebaseConfig.projectId + "/databases/(default)/documents";
-
-async function fetchLiveRates() {
-  if (!navigator.onLine) return;
-  const urls = [
-    "https://er-api.com",
-    "https://frankfurter.app"
-  ];
-  for (const u of urls) {
-    try {
-      const r = await fetch(u, { cache: "no-store" });
-      if (!r.ok) continue;
-      const d = await r.json();
-      if (d && d.rates) {
-        ["USD", "EUR", "GBP", "CHF", "SAR"].forEach(c => {
-          if (d.rates[c] > 0) state.rates[c] = Number((1 / d.rates[c]).toFixed(4));
-        });
-        if (!d.rates.SAR && state.rates.USD) {
-          state.rates.SAR = Number((state.rates.USD / 3.75).toFixed(4));
-        }
-        localStorage.setItem("kb_rates_v3", JSON.stringify(state.rates));
-        if (typeof window.renderAll === "function") window.renderAll();
-        break;
-      }
-    } catch (_) {}
-  }
-}
+const FS_BASE = [
+  "https://googleapis.com",
+  "v1",
+  "projects",
+  firebaseConfig.projectId,
+  "databases",
+  "(default)",
+  "documents"
+].join("/");
 
 function openIDB() {
   return new Promise((res, rej) => {
@@ -62,7 +43,9 @@ function openIDB() {
     r.onupgradeneeded = e => {
       const d = e.target.result;
       ["transactions", "banks", "debts", "budgets", "syncQueue"].forEach(s => {
-        if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
+        if (!d.objectStoreNames.contains(s)) {
+          d.createObjectStore(s, { keyPath: "id" });
+        }
       });
     };
     r.onsuccess = e => { idb = e.target.result; res(idb); };
@@ -76,12 +59,14 @@ const idbPut = (s, it) => new Promise(res => {
   tx.objectStore(s).put(it);
   tx.oncomplete = () => res();
 });
+
 const idbDel = (s, id) => new Promise(res => {
   if (!idb) return res();
   const tx = idb.transaction(s, "readwrite");
   tx.objectStore(s).delete(id);
   tx.oncomplete = () => res();
 });
+
 const idbAll = (s) => new Promise(res => {
   if (!idb) return res([]);
   const r = idb.transaction(s, "readonly").objectStore(s).getAll();
@@ -89,25 +74,30 @@ const idbAll = (s) => new Promise(res => {
   r.onerror = () => res([]);
 });
 
+function docUrl(col, id) {
+  const parts = [FS_BASE, "kb_" + col];
+  if (id) parts.push(encodeURIComponent(id));
+  return parts.join("/") + "?key=" + encodeURIComponent(firebaseConfig.apiKey);
+}
+
 async function fsWrite(col, rec) {
-  const url = `${FS_BASE}/kb_${col}/${rec.id}?key=${firebaseConfig.apiKey}`;
-  const res = await fetch(url, {
+  const res = await fetch(docUrl(col, rec.id), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(rec) } } })
+    body: JSON.stringify({
+      fields: { payload: { stringValue: JSON.stringify(rec) } }
+    })
   });
   return res.ok;
 }
 
 async function fsRemove(col, id) {
-  const url = `${FS_BASE}/kb_${col}/${id}?key=${firebaseConfig.apiKey}`;
-  const res = await fetch(url, { method: "DELETE" });
+  const res = await fetch(docUrl(col, id), { method: "DELETE" });
   return res.ok;
 }
 
 async function connectFirebase() {
   updateNetUI(false);
-  fetchLiveRates();
   if (!navigator.onLine) return;
   try {
     await syncFromFS();
@@ -124,7 +114,11 @@ async function persistRecord(col, rec) {
   await idbPut(col, rec);
   if (navigator.onLine) {
     try {
-      if (await fsWrite(col, rec)) { dbOnline = true; updateNetUI(true); return; }
+      if (await fsWrite(col, rec)) {
+        dbOnline = true;
+        updateNetUI(true);
+        return;
+      }
     } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + rec.id, act: "put", col, rec });
@@ -134,7 +128,11 @@ async function removeRecord(col, id) {
   await idbDel(col, id);
   if (navigator.onLine) {
     try {
-      if (await fsRemove(col, id)) { dbOnline = true; updateNetUI(true); return; }
+      if (await fsRemove(col, id)) {
+        dbOnline = true;
+        updateNetUI(true);
+        return;
+      }
     } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + id, act: "del", col, docId: id });
@@ -144,7 +142,9 @@ async function flushQueue() {
   if (!navigator.onLine) return;
   for (const q of await idbAll("syncQueue")) {
     try {
-      const ok = q.act === "put" ? await fsWrite(q.col, q.rec) : await fsRemove(q.col, q.docId);
+      const ok = q.act === "put"
+        ? await fsWrite(q.col, q.rec)
+        : await fsRemove(q.col, q.docId);
       if (ok) await idbDel("syncQueue", q.id);
     } catch (_) {}
   }
@@ -152,15 +152,18 @@ async function flushQueue() {
 
 async function syncFromFS() {
   for (const col of ["transactions", "banks", "debts", "budgets"]) {
-    const url = `${FS_BASE}/kb_${col}?key=${firebaseConfig.apiKey}`;
-    const res = await fetch(url);
+    const res = await fetch(docUrl(col));
     if (!res.ok) throw new Error("FS_ERR");
     const data = await res.json();
     if (data.documents) {
       const arr = [];
-      for (const doc of data.documents) {
-        const raw = doc.fields?.payload?.stringValue;
-        if (raw) { const obj = JSON.parse(raw); arr.push(obj); await idbPut(col, obj); }
+      for (const d of data.documents) {
+        const raw = d.fields?.payload?.stringValue;
+        if (raw) {
+          const obj = JSON.parse(raw);
+          arr.push(obj);
+          await idbPut(col, obj);
+        }
       }
       state[col] = arr;
     }
@@ -168,11 +171,20 @@ async function syncFromFS() {
 }
 
 function updateNetUI(fbOk = dbOnline) {
-  const dot = document.getElementById("netDot"), txt = document.getElementById("netText");
-  if (navigator.onLine && fbOk) { dot.className = "dot on"; txt.textContent = "Çevrimiçi • Firestore"; }
-  else if (navigator.onLine) { dot.className = "dot on"; txt.textContent = "Çevrimiçi • IndexedDB"; }
-  else { dot.className = "dot"; txt.textContent = "Çevrimdışı • IndexedDB"; }
+  const dot = document.getElementById("netDot");
+  const txt = document.getElementById("netText");
+  if (navigator.onLine && fbOk) {
+    dot.className = "dot on";
+    txt.textContent = "Çevrimiçi • Firestore";
+  } else if (navigator.onLine) {
+    dot.className = "dot on";
+    txt.textContent = "Çevrimiçi • IndexedDB";
+  } else {
+    dot.className = "dot";
+    txt.textContent = "Çevrimdışı • IndexedDB";
+  }
 }
+
 
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
