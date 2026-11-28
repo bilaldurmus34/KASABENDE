@@ -1,9 +1,3 @@
-import { initializeApp } from "https://gstatic.com";
-import {
-  getFirestore, collection, doc, setDoc,
-  deleteDoc, getDocs, enableIndexedDbPersistence
-} from "https://gstatic.com";
-
 const firebaseConfig = {
   apiKey: "AIzaSyBxZYXhfJITj6VgHHHKoo58_T0kIYHRJ7U",
   authDomain: "://firebaseapp.com",
@@ -29,7 +23,7 @@ let state = {
     TRY: 1, USD: 38.5, EUR: 41.8, GBP: 49.2, CHF: 43.5, SAR: 10.26
   }
 };
-let db = null, idb = null;
+let db = null, idb = null, fsApi = null;
 
 function openIDB() {
   return new Promise((res, rej) => {
@@ -37,14 +31,15 @@ function openIDB() {
     r.onupgradeneeded = e => {
       const d = e.target.result;
       ["transactions", "banks", "debts", "budgets", "syncQueue"].forEach(s => {
-        if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
+        if (!d.objectStoreNames.contains(s)) {
+          d.createObjectStore(s, { keyPath: "id" });
+        }
       });
     };
     r.onsuccess = e => { idb = e.target.result; res(idb); };
     r.onerror = e => rej(e);
   });
 }
-
 const idbPut = (s, it) => new Promise(res => {
   if (!idb) return res();
   const tx = idb.transaction(s, "readwrite");
@@ -67,9 +62,12 @@ const idbAll = (s) => new Promise(res => {
 async function connectFirebase() {
   updateNetUI(false);
   try {
-    const app = initializeApp(firebaseConfig);
-    db = getFirestore(app);
-    try { await enableIndexedDbPersistence(db); } catch (_) {}
+    const base = ["https://gstatic.com", "firebasejs", "10.12.2"].join("/");
+    const appMod = await import(base + "/firebase-app.js");
+    fsApi = await import(base + "/firebase-firestore.js");
+    const app = appMod.initializeApp(firebaseConfig);
+    db = fsApi.getFirestore(app);
+    try { await fsApi.enableIndexedDbPersistence(db); } catch (_) {}
     await syncFromFS();
     await flushQueue();
     updateNetUI(true);
@@ -78,35 +76,43 @@ async function connectFirebase() {
 
 async function persistRecord(col, rec) {
   await idbPut(col, rec);
-  if (db && navigator.onLine) {
-    try { await setDoc(doc(db, "kb_" + col, rec.id), rec); return; } catch (_) {}
+  if (db && fsApi && navigator.onLine) {
+    try {
+      await fsApi.setDoc(fsApi.doc(db, "kb_" + col, rec.id), rec);
+      return;
+    } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + rec.id, act: "put", col, rec });
 }
-
 async function removeRecord(col, id) {
   await idbDel(col, id);
-  if (db && navigator.onLine) {
-    try { await deleteDoc(doc(db, "kb_" + col, id)); return; } catch (_) {}
+  if (db && fsApi && navigator.onLine) {
+    try {
+      await fsApi.deleteDoc(fsApi.doc(db, "kb_" + col, id));
+      return;
+    } catch (_) {}
   }
   await idbPut("syncQueue", { id: col + "_" + id, act: "del", col, docId: id });
 }
 
 async function flushQueue() {
-  if (!db || !navigator.onLine) return;
+  if (!db || !fsApi || !navigator.onLine) return;
   for (const q of await idbAll("syncQueue")) {
     try {
-      if (q.act === "put") await setDoc(doc(db, "kb_" + q.col, q.rec.id), q.rec);
-      else await deleteDoc(doc(db, "kb_" + q.col, q.docId));
+      if (q.act === "put") {
+        await fsApi.setDoc(fsApi.doc(db, "kb_" + q.col, q.rec.id), q.rec);
+      } else {
+        await fsApi.deleteDoc(fsApi.doc(db, "kb_" + q.col, q.docId));
+      }
       await idbDel("syncQueue", q.id);
     } catch (_) {}
   }
 }
 
 async function syncFromFS() {
-  if (!db || !navigator.onLine) return;
+  if (!db || !fsApi || !navigator.onLine) return;
   for (const col of ["transactions", "banks", "debts", "budgets"]) {
-    const snap = await getDocs(collection(db, "kb_" + col));
+    const snap = await fsApi.getDocs(fsApi.collection(db, "kb_" + col));
     if (!snap.empty) {
       const arr = [];
       for (const d of snap.docs) { arr.push(d.data()); await idbPut(col, d.data()); }
@@ -116,29 +122,44 @@ async function syncFromFS() {
 }
 
 function updateNetUI(fbOk = !!db) {
-  const dot = document.getElementById("netDot"), txt = document.getElementById("netText");
-  if (navigator.onLine && fbOk) { dot.className = "dot on"; txt.textContent = "Çevrimiçi • Firestore"; }
-  else if (navigator.onLine) { dot.className = "dot on"; txt.textContent = "Çevrimiçi • IndexedDB"; }
-  else { dot.className = "dot"; txt.textContent = "Çevrimdışı • IndexedDB"; }
+  const dot = document.getElementById("netDot");
+  const txt = document.getElementById("netText");
+  if (navigator.onLine && fbOk) {
+    dot.className = "dot on"; txt.textContent = "Çevrimiçi • Firestore";
+  } else if (navigator.onLine) {
+    dot.className = "dot on"; txt.textContent = "Çevrimiçi • IndexedDB";
+  } else {
+    dot.className = "dot"; txt.textContent = "Çevrimdışı • IndexedDB";
+  }
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const todayISO = () => new Date().toISOString().slice(0, 10);
-const toBase = (a, c) => (Number(a) * (state.rates[c] || 1)) / (state.rates[document.getElementById("baseCurrency").value || "TRY"] || 1);
+const toBase = (a, c) =>
+  (Number(a) * (state.rates[c] || 1)) /
+  (state.rates[document.getElementById("baseCurrency").value || "TRY"] || 1);
 const fmt = (a, c) => {
   const cur = c || document.getElementById("baseCurrency").value || "TRY";
-  return Number(a || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + (CURRENCIES[cur]?.symbol || cur);
+  return Number(a || 0).toLocaleString("tr-TR", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  }) + " " + (CURRENCIES[cur]?.symbol || cur);
 };
-const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const esc = s => String(s || "").replace(/[&<>"']/g, m =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])
+);
 
 function populateSelects() {
-  ["incCurrency", "expCurrency", "cashCurrency", "bankCurrency", "debtCurrency", "recCurrency", "budCurrency"].forEach(id => {
+  ["incCurrency", "expCurrency", "cashCurrency", "bankCurrency",
+   "debtCurrency", "recCurrency", "budCurrency"].forEach(id => {
     const el = document.getElementById(id), p = el.value || "TRY";
-    el.innerHTML = Object.keys(CURRENCIES).map(c => `<option value="${c}">${c} (${CURRENCIES[c].symbol})</option>`).join("");
+    el.innerHTML = Object.keys(CURRENCIES).map(c =>
+      `<option value="${c}">${c} (${CURRENCIES[c].symbol})</option>`
+    ).join("");
     el.value = p;
   });
   const accs = [`<option value="cash">💵 Ana Nakit Kasa</option>`]
-    .concat(state.banks.map(b => `<option value="bank:${b.id}">🏦 ${esc(b.name)} (${b.currency})</option>`))
-    .join("");
+    .concat(state.banks.map(b =>
+      `<option value="bank:${b.id}">🏦 ${esc(b.name)} (${b.currency})</option>`
+    )).join("");
   ["incAccount", "expAccount", "payAccount"].forEach(id => {
     const el = document.getElementById(id), p = el.value;
     el.innerHTML = accs;
@@ -146,13 +167,16 @@ function populateSelects() {
   });
   const cats = Array.from(new Set(state.transactions.map(t => t.category)));
   const rc = document.getElementById("repCat"), p = rc.value || "all";
-  rc.innerHTML = `<option value="all">Tümü</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  rc.innerHTML = `<option value="all">Tümü</option>` +
+    cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   rc.value = p;
 }
 
 const accountLabel = acc => (!acc || acc === "cash")
   ? "💵 Ana Nakit Kasa"
-  : acc.startsWith("bank:") ? ("🏦 " + (state.banks.find(x => x.id === acc.slice(5))?.name || "Banka")) : acc;
+  : acc.startsWith("bank:")
+    ? ("🏦 " + (state.banks.find(x => x.id === acc.slice(5))?.name || "Banka"))
+    : acc;
 
 window.saveTransaction = async (e, type) => {
   e.preventDefault();
@@ -177,13 +201,13 @@ window.saveTransaction = async (e, type) => {
   window.resetTxForm(type);
   window.renderAll();
 };
-
 window.editTransaction = id => {
   const tx = state.transactions.find(t => t.id === id);
   if (!tx) return;
   window.switchSection(tx.type);
   const p = tx.type === "income" ? "inc" : "exp";
-  document.getElementById(p + "FormTitle").textContent = tx.type === "income" ? "Geliri Düzenle" : "Gideri Düzenle";
+  document.getElementById(p + "FormTitle").textContent =
+    tx.type === "income" ? "Geliri Düzenle" : "Gideri Düzenle";
   document.getElementById(p + "EditId").value = tx.id;
   document.getElementById(p + "Amount").value = tx.amount;
   document.getElementById(p + "Currency").value = tx.currency;
@@ -195,7 +219,8 @@ window.editTransaction = id => {
 
 window.resetTxForm = type => {
   const p = type === "income" ? "inc" : "exp";
-  document.getElementById(p + "FormTitle").textContent = type === "income" ? "Yeni Gelir Kaydı" : "Yeni Gider Kaydı";
+  document.getElementById(p + "FormTitle").textContent =
+    type === "income" ? "Yeni Gelir Kaydı" : "Yeni Gider Kaydı";
   document.getElementById(p + "EditId").value = "";
   document.getElementById(type + "Form").reset();
   document.getElementById(p + "Date").value = todayISO();
@@ -250,7 +275,6 @@ window.deleteBank = async id => {
   await removeRecord("banks", id);
   window.renderAll();
 };
-
 window.saveDebtItem = async (e, kind) => {
   e.preventDefault();
   const p = kind === "debt" ? "debt" : "rec";
@@ -273,7 +297,8 @@ window.openPayModal = id => {
   const it = state.debts.find(d => d.id === id);
   if (!it) return;
   const rem = Math.max(0, it.amount - it.paid);
-  document.getElementById("payModalTitle").textContent = (it.kind === "debt" ? "Borç Ödemesi: " : "Tahsilat: ") + it.party;
+  document.getElementById("payModalTitle").textContent =
+    (it.kind === "debt" ? "Borç Ödemesi: " : "Tahsilat: ") + it.party;
   document.getElementById("payItemId").value = id;
   document.getElementById("payAmount").value = rem.toFixed(2);
   document.getElementById("payDate").value = todayISO();
@@ -285,7 +310,9 @@ window.submitDebtPayment = async e => {
   const id = document.getElementById("payItemId").value;
   const amt = parseFloat(document.getElementById("payAmount").value);
   const it = state.debts.find(d => d.id === id);
-  if (!it || !amt || amt <= 0 || amt > it.amount - it.paid + 0.001) return alert("Hatalı tutar.");
+  if (!it || !amt || amt <= 0 || amt > it.amount - it.paid + 0.001) {
+    return alert("Hatalı tutar.");
+  }
   it.paid = Number((it.paid + amt).toFixed(2));
   await persistRecord("debts", it);
   const tx = {
@@ -333,6 +360,7 @@ window.deleteBudget = async id => {
   await removeRecord("budgets", id);
   window.renderAll();
 };
+
 function calcMetrics() {
   let totalInc = 0, totalExp = 0, cashBal = 0, bankBal = 0;
   let pendingDebt = 0, pendingRec = 0;
@@ -357,7 +385,6 @@ function calcMetrics() {
     pendingDebt, pendingRec
   };
 }
-
 function renderDashboard() {
   const m = calcMetrics();
   const kpis = [
@@ -371,43 +398,74 @@ function renderDashboard() {
     { t: "Bekleyen Alacak", v: fmt(m.pendingRec), c: "pos", s: "Tahsil edilecek" }
   ];
   document.getElementById("dashKpis").innerHTML = kpis.map(k =>
-    `<div class="card"><div class="kt">${k.t}</div><div class="kv ${k.c}">${k.v}</div><div class="ks">${k.s}</div></div>`
+    `<div class="card"><div class="kt">${k.t}</div>
+     <div class="kv ${k.c}">${k.v}</div><div class="ks">${k.s}</div></div>`
   ).join("");
 
-  const sorted = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-  document.getElementById("recentTxBody").innerHTML = sorted.length ? sorted.map(t =>
-    `<tr><td>${t.date}</td><td><span class="bdg ${t.type === "income" ? "bi" : "be"}">${t.type === "income" ? "Gelir" : "Gider"}</span></td><td>${esc(t.category)}</td><td>${esc(accountLabel(t.account))}</td><td>${esc(t.desc || "-")}</td><td class="${t.type === "income" ? "pos" : "neg"}"><b>${fmt(t.amount, t.currency)}</b></td></tr>`
-  ).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--mut)">Henüz işlem yok.</td></tr>`;
+  const sorted = [...state.transactions]
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  document.getElementById("recentTxBody").innerHTML = sorted.length
+    ? sorted.map(t => `<tr>
+        <td>${t.date}</td>
+        <td><span class="bdg ${t.type === "income" ? "bi" : "be"}">
+          ${t.type === "income" ? "Gelir" : "Gider"}</span></td>
+        <td>${esc(t.category)}</td>
+        <td>${esc(accountLabel(t.account))}</td>
+        <td>${esc(t.desc || "-")}</td>
+        <td class="${t.type === "income" ? "pos" : "neg"}">
+          <b>${fmt(t.amount, t.currency)}</b></td>
+      </tr>`).join("")
+    : `<tr><td colspan="6" style="text-align:center;
+        color:var(--mut)">Henüz işlem yok.</td></tr>`;
   drawCharts();
 }
 
 function drawCharts() {
-  const c1 = document.getElementById("mainChart"), ctx1 = c1.getContext("2d"), dpr = window.devicePixelRatio || 1;
-  c1.width = c1.clientWidth * dpr; c1.height = 210 * dpr; ctx1.scale(dpr, dpr);
-  const W = c1.clientWidth, H = 210; ctx1.clearRect(0, 0, W, H);
+  const c1 = document.getElementById("mainChart");
+  const ctx1 = c1.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  c1.width = c1.clientWidth * dpr; c1.height = 210 * dpr;
+  ctx1.scale(dpr, dpr);
+  const W = c1.clientWidth, H = 210;
+  ctx1.clearRect(0, 0, W, H);
   const months = [], now = new Date();
-  for (let i = 5; i >= 0; i--) months.push(new Date(now.getFullYear(), now.getMonth() - i, 1).toISOString().slice(0, 7));
-  const incD = months.map(m => state.transactions.filter(t => t.type === "income" && t.date.startsWith(m)).reduce((s, t) => s + toBase(t.amount, t.currency), 0));
-  const expD = months.map(m => state.transactions.filter(t => t.type === "expense" && t.date.startsWith(m)).reduce((s, t) => s + toBase(t.amount, t.currency), 0));
-  const maxV = Math.max(10, ...incD, ...expD), pad = 28, slot = (W - pad * 2) / 6, bw = Math.min(18, slot * 0.3);
+  for (let i = 5; i >= 0; i--) {
+    months.push(new Date(now.getFullYear(), now.getMonth() - i, 1)
+      .toISOString().slice(0, 7));
+  }
+  const incD = months.map(m => state.transactions
+    .filter(t => t.type === "income" && t.date.startsWith(m))
+    .reduce((s, t) => s + toBase(t.amount, t.currency), 0));
+  const expD = months.map(m => state.transactions
+    .filter(t => t.type === "expense" && t.date.startsWith(m))
+    .reduce((s, t) => s + toBase(t.amount, t.currency), 0));
+  const maxV = Math.max(10, ...incD, ...expD);
+  const pad = 28, slot = (W - pad * 2) / 6, bw = Math.min(18, slot * 0.3);
   months.forEach((m, i) => {
     const cx = pad + slot * i + slot / 2;
-    const h1 = ((H - pad * 2) * incD[i]) / maxV, h2 = ((H - pad * 2) * expD[i]) / maxV;
+    const h1 = ((H - pad * 2) * incD[i]) / maxV;
+    const h2 = ((H - pad * 2) * expD[i]) / maxV;
     ctx1.fillStyle = "#10b981"; ctx1.fillRect(cx - bw - 2, H - pad - h1, bw, h1);
     ctx1.fillStyle = "#f43f5e"; ctx1.fillRect(cx + 2, H - pad - h2, bw, h2);
-    ctx1.fillStyle = "#94a3b8"; ctx1.font = "10px sans-serif"; ctx1.textAlign = "center";
+    ctx1.fillStyle = "#94a3b8"; ctx1.font = "10px sans-serif";
+    ctx1.textAlign = "center";
     ctx1.fillText(m.slice(5) + "/" + m.slice(2, 4), cx, H - 8);
   });
 
   const c2 = document.getElementById("catChart"), ctx2 = c2.getContext("2d");
-  c2.width = c2.clientWidth * dpr; c2.height = 210 * dpr; ctx2.scale(dpr, dpr);
-  const W2 = c2.clientWidth, H2 = 210; ctx2.clearRect(0, 0, W2, H2);
+  c2.width = c2.clientWidth * dpr; c2.height = 210 * dpr;
+  ctx2.scale(dpr, dpr);
+  const W2 = c2.clientWidth, H2 = 210;
+  ctx2.clearRect(0, 0, W2, H2);
   const cm = {};
-  state.transactions.filter(t => t.type === "expense").forEach(t => cm[t.category] = (cm[t.category] || 0) + toBase(t.amount, t.currency));
-  const ent = Object.entries(cm).sort((a, b) => b - a), tot = ent.reduce((s, e) => s + e, 0);
+  state.transactions.filter(t => t.type === "expense").forEach(t =>
+    cm[t.category] = (cm[t.category] || 0) + toBase(t.amount, t.currency)
+  );
+  const ent = Object.entries(cm).sort((a, b) => b - a);
+  const tot = ent.reduce((s, e) => s + e, 0);
   const pal = ["#38bdf8", "#818cf8", "#f43f5e", "#f59e0b", "#10b981", "#ec4899"];
   if (!tot) {
-    ctx2.fillStyle = "#94a3b8"; ctx2.font = "12px sans-serif"; ctx2.textAlign = "center";
+    ctx2.fillStyle = "#94a3b8"; ctx2.font = "12px sans-serif";
+    ctx2.textAlign = "center";
     ctx2.fillText("Gider kaydı bekleniyor.", W2 / 2, H2 / 2);
     return;
   }
@@ -415,16 +473,20 @@ function drawCharts() {
   const r = Math.min(W2 * 0.25, 65), cx2 = r + 20, cy2 = H2 / 2;
   ent.forEach(([cat, val], i) => {
     const sl = (val / tot) * Math.PI * 2;
-    ctx2.beginPath(); ctx2.moveTo(cx2, cy2); ctx2.arc(cx2, cy2, r, ang, ang + sl);
+    ctx2.beginPath(); ctx2.moveTo(cx2, cy2);
+    ctx2.arc(cx2, cy2, r, ang, ang + sl);
     ctx2.fillStyle = pal[i % pal.length]; ctx2.fill(); ang += sl;
     if (i < 5) {
       const ly = 28 + i * 25;
-      ctx2.fillStyle = pal[i % pal.length]; ctx2.fillRect(cx2 + r + 16, ly - 8, 9, 9);
-      ctx2.fillStyle = "#e2e8f0"; ctx2.font = "11px sans-serif"; ctx2.textAlign = "left";
+      ctx2.fillStyle = pal[i % pal.length];
+      ctx2.fillRect(cx2 + r + 16, ly - 8, 9, 9);
+      ctx2.fillStyle = "#e2e8f0"; ctx2.font = "11px sans-serif";
+      ctx2.textAlign = "left";
       ctx2.fillText(`${cat} (%${Math.round((val / tot) * 100)})`, cx2 + r + 30, ly);
     }
   });
-  ctx2.beginPath(); ctx2.arc(cx2, cy2, r * 0.52, 0, Math.PI * 2); ctx2.fillStyle = "#0e1525"; ctx2.fill();
+  ctx2.beginPath(); ctx2.arc(cx2, cy2, r * 0.52, 0, Math.PI * 2);
+  ctx2.fillStyle = "#0e1525"; ctx2.fill();
 }
 function renderTables() {
   ["income", "expense"].forEach(tp => {
