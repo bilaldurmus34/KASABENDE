@@ -40,18 +40,21 @@ function openIDB() {
     r.onerror = e => rej(e);
   });
 }
+
 const idbPut = (s, it) => new Promise(res => {
   if (!idb) return res();
   const tx = idb.transaction(s, "readwrite");
   tx.objectStore(s).put(it);
   tx.oncomplete = () => res();
 });
+
 const idbDel = (s, id) => new Promise(res => {
   if (!idb) return res();
   const tx = idb.transaction(s, "readwrite");
   tx.objectStore(s).delete(id);
   tx.oncomplete = () => res();
 });
+
 const idbAll = (s) => new Promise(res => {
   if (!idb) return res([]);
   const r = idb.transaction(s, "readonly").objectStore(s).getAll();
@@ -75,13 +78,9 @@ async function connectFirebase() {
     await flushQueue();
     updateNetUI(true);
   } catch (e) {
-    console.warn("Firestore uyarısı:", e);
     db = null;
     updateNetUI(false);
   }
-}
-
-  } catch (_) { db = null; updateNetUI(false); }
 }
 
 async function persistRecord(col, rec) {
