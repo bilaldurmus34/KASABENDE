@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b14" />
+  <title>KASA BENDE – Finans ve Muhasebe</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.png" />
+  <style>
+    :root {
+      --bg: #070b14; --card: #0e1525; --elev: #151f36;
+      --brd: rgba(148,163,184,.15); --txt: #f1f5f9;
+      --mut: #94a3b8; --pri: #38bdf8; --acc: #818cf8;
+      --ok: #10b981; --err: #f43f5e; --wrn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--txt);
+      font-family: system-ui, sans-serif;
+      display: flex; min-height: 100vh;
+    }
+    aside {
+      width: 235px; background: var(--card);
+      border-right: 1px solid var(--brd);
+      display: flex; flex-direction: column;
+      padding: 16px 10px; position: fixed;
+      top: 0; bottom: 0; z-index: 50;
+      transition: transform .25s;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 4px 6px 16px;
+      border-bottom: 1px solid var(--brd);
+    }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--pri), var(--acc));
+      display: grid; place-items: center;
+      font-weight: 900; color: #050811; font-size: 17px;
+    }
+    .brand h1 { font-size: 15px; font-weight: 800; }
+    .brand span { font-size: 11px; color: var(--pri); display: block; }
+    nav {
+      margin-top: 12px; display: flex; flex-direction: column;
+      gap: 3px; overflow-y: auto; flex: 1;
+    }
+    .nav-btn {
+      padding: 9px 10px; border-radius: 8px;
+      background: transparent; border: none;
+      color: var(--mut); font-size: 12.5px;
+      font-weight: 600; cursor: pointer; text-align: left;
+    }
+    .nav-btn:hover { background: rgba(56,189,248,.08); color: #fff; }
+    .nav-btn.active {
+      background: rgba(56,189,248,.16); color: var(--pri);
+      border-left: 3px solid var(--pri);
+    }
+    .sync-box {
+      margin-top: 10px; padding: 8px; border-radius: 8px;
+      background: var(--elev); font-size: 11px; color: var(--mut);
+    }
+    .dot {
+      display: inline-block; width: 8px; height: 8px;
+      border-radius: 50%; margin-right: 5px; background: var(--wrn);
+    }
+    .dot.on { background: var(--ok); }
+    main {
+      margin-left: 235px; flex: 1; padding: 18px;
+      max-width: calc(100vw - 235px);
+    }
+    header.top {
+      display: flex; justify-content: space-between;
+      align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 16px; padding-bottom: 12px;
+      border-bottom: 1px solid var(--brd);
+    }
+    .m-btn {
+      display: none; background: var(--elev);
+      border: 1px solid var(--brd); color: var(--txt);
+      padding: 6px 10px; border-radius: 7px; cursor: pointer;
+    }
+    .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select, input {
+      background: var(--elev); border: 1px solid var(--brd);
+      color: var(--txt); padding: 8px 10px;
+      border-radius: 8px; font-size: 12.5px; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--pri); }
+    .btn {
+      padding: 8px 13px; border-radius: 8px; border: none;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .b-pri { background: linear-gradient(135deg,var(--pri),var(--acc)); color: #050811; }
+    .b-ok { background: var(--ok); color: #04130d; }
+    .b-err { background: rgba(244,63,94,.16); color: var(--err); border: 1px solid rgba(244,63,94,.3); }
+    .b-gho { background: var(--elev); color: var(--txt); border: 1px solid var(--brd); }
+    .b-sm { padding: 4px 8px; font-size: 11px; }
+    .kpis {
+      display: grid; gap: 11px; margin-bottom: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--brd);
+      border-radius: 12px; padding: 14px;
+    }
+    .kt { font-size: 11px; color: var(--mut); font-weight: 700; text-transform: uppercase; }
+    .kv { font-size: 19px; font-weight: 800; margin-top: 5px; }
+    .ks { font-size: 11px; color: var(--mut); margin-top: 3px; }
+    .pos { color: var(--ok); } .neg { color: var(--err); } .wrn { color: var(--wrn); }
+    .g2 { display: grid; grid-template-columns: 1.15fr .85fr; gap: 13px; margin-bottom: 16px; }
+    .fg {
+      display: grid; gap: 9px; margin-bottom: 11px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+    .fld { display: flex; flex-direction: column; gap: 4px; }
+    .fld label { font-size: 11px; color: var(--mut); font-weight: 600; }
+    .tw { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px; text-align: left; border-bottom: 1px solid var(--brd); white-space: nowrap; }
+    th { color: var(--mut); font-size: 10.5px; text-transform: uppercase; background: rgba(21,31,54,.5); }
+    .bdg { padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 700; }
+    .bi { background: rgba(16,185,129,.16); color: var(--ok); }
+    .be { background: rgba(244,63,94,.16); color: var(--err); }
+    .bw { background: rgba(245,158,11,.16); color: var(--wrn); }
+    canvas { width: 100%; height: 210px; display: block; }
+    .pb { height: 7px; background: var(--elev); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .pf { height: 100%; background: linear-gradient(90deg, var(--pri), var(--acc)); }
+    .mb {
+      position: fixed; inset: 0; background: rgba(2,6,16,.8);
+      display: none; place-items: center; z-index: 100; padding: 12px;
+    }
+    .mdl {
+      background: var(--card); border: 1px solid var(--brd);
+      border-radius: 12px; width: 100%; max-width: 420px; padding: 16px;
+    }
+    .mh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .sec { display: none; } .sec.active { display: block; }
+    @media (max-width: 900px) { .g2 { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) {
+      aside { transform: translateX(-100%); } aside.open { transform: translateX(0); }
+      main { margin-left: 0; max-width: 100vw; padding: 12px; } .m-btn { display: inline-flex; }
+    }
+  </style>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="brand">
+    <div class="logo">₺</div>
+    <div><h1>KASA BENDE</h1><span>Finans &amp; Muhasebe</span></div>
+  </div>
+  <nav>
+    <button class="nav-btn active" data-sec="dashboard">📊 Ana Panel</button>
+    <button class="nav-btn" data-sec="income">📈 Gelir Yönetimi</button>
+    <button class="nav-btn" data-sec="expense">📉 Gider Yönetimi</button>
+    <button class="nav-btn" data-sec="cash">💵 Kasa Yönetimi</button>
+    <button class="nav-btn" data-sec="banks">🏦 Banka Yönetimi</button>
+    <button class="nav-btn" data-sec="debts">🧾 Borç Yönetimi</button>
+    <button class="nav-btn" data-sec="receivables">🤝 Alacak Yönetimi</button>
+    <button class="nav-btn" data-sec="budgets">🎯 Bütçe Yönetimi</button>
+    <button class="nav-btn" data-sec="cashflow">🔄 Nakit Akışı</button>
+    <button class="nav-btn" data-sec="pnl">⚖️ Kâr-Zarar</button>
+    <button class="nav-btn" data-sec="reports">📑 Raporlar</button>
+  </nav>
+  <div class="sync-box">
+    <div><span id="netDot" class="dot"></span><span id="netText">Bağlanıyor...</span></div>
+    <div style="margin-top:4px;font-size:10px;color:#64748b">vuslat-a9bd5</div>
+  </div>
+</aside>
+<main>
+  <header class="top">
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="m-btn" onclick="toggleSidebar()">☰</button>
+      <div>
+        <h2 id="pageTitle" style="font-size:17px">Ana Panel</h2>
+        <p id="todayDate" style="font-size:11px;color:var(--mut)"></p>
+      </div>
+    </div>
+    <div class="acts">
+      <select id="baseCurrency" onchange="renderAll()">
+        <option value="TRY">Ana Birim: TRY (₺)</option>
+        <option value="USD">Ana Birim: USD ($)</option>
+        <option value="EUR">Ana Birim: EUR (€)</option>
+        <option value="GBP">Ana Birim: GBP (£)</option>
+        <option value="CHF">Ana Birim: CHF (Fr)</option>
+        <option value="SAR">Ana Birim: SAR (﷼)</option>
+        <option value="AED">Ana Birim: AED (د.إ)</option>
+      </select>
+      <button class="btn b-gho b-sm" onclick="openRateModal()">💱 Kurlar</button>
+      <button class="btn b-pri b-sm" onclick="switchSection('income')">+ İşlem</button>
+    </div>
+  </header>
+
+  <section id="sec-dashboard" class="sec active">
+    <div class="kpis" id="dashKpis"></div>
+    <div class="g2">
+      <div class="card">
+        <h3 style="font-size:13.5px;margin-bottom:8px">Gelir – Gider Grafiği (Son 6 Ay)</h3>
+        <canvas id="mainChart"></canvas>
+      </div>
+      <div class="card">
+        <h3 style="font-size:13.5px;margin-bottom:8px">Gider Kategori Dağılımı</h3>
+        <canvas id="catChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <h3 style="font-size:13.5px">Son Finansal İşlemler</h3>
+        <button class="btn b-gho b-sm" onclick="switchSection('reports')">Tümü →</button>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Tarih</th><th>Tür</th><th>Kategori</th><th>Hesap</th><th>Açıklama</th><th>Tutar</th></tr></thead>
+          <tbody id="recentTxBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-income" class="sec">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px" id="incFormTitle">Yeni Gelir Kaydı</h3>
+      <form id="incomeForm" onsubmit="saveTransaction(event,'income')">
+        <input type="hidden" id="incEditId" />
+        <div class="fg">
+          <div class="fld"><label>Tutar *</label><input type="number" step="0.01" min="0.01" id="incAmount" required /></div>
+          <div class="fld"><label>Para Birimi</label><select id="incCurrency"></select></div>
+          <div class="fld"><label>Kategori</label><select id="incCategory"><option>Satış Geliri</option><option>Hizmet Bedeli</option><option>Danışmanlık</option><option>Kira Geliri</option><option>Yatırım</option><option>Diğer Gelir</option></select></div>
+          <div class="fld"><label>Tahsilat Hesabı</label><select id="incAccount"></select></div>
+          <div class="fld"><label>Tarih *</label><input type="date" id="incDate" required /></div>
+          <div class="fld"><label>Açıklama</label><input type="text" id="incDesc" /></div>
+        </div>
+        <button type="submit" class="btn b-ok">💾 Kaydet</button>
+        <button type="button" class="btn b-gho" onclick="resetTxForm('income')">Temizle</button>
+      </form>
+    </div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Tarih</th><th>Kategori</th><th>Hesap</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr></thead><tbody id="incomeTableBody"></tbody></table></div></div>
+  </section>
+  <section id="sec-expense" class="sec">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px" id="expFormTitle">Yeni Gider Kaydı</h3>
+      <form id="expenseForm" onsubmit="saveTransaction(event,'expense')">
+        <input type="hidden" id="expEditId" />
+        <div class="fg">
+          <div class="fld"><label>Tutar *</label><input type="number" step="0.01" min="0.01" id="expAmount" required /></div>
+          <div class="fld"><label>Para Birimi</label><select id="expCurrency"></select></div>
+          <div class="fld"><label>Kategori</label><select id="expCategory"><option>Kira &amp; Aidat</option><option>Personel &amp; Maaş</option><option>Vergi &amp; SGK</option><option>Fatura &amp; Abonelik</option><option>Tedarik &amp; Malzeme</option><option>Pazarlama</option><option>Ulaşım &amp; Yemek</option><option>Diğer Gider</option></select></div>
+          <div class="fld"><label>Ödeme Yöntemi</label><select id="expAccount"></select></div>
+          <div class="fld"><label>Tarih *</label><input type="date" id="expDate" required /></div>
+          <div class="fld"><label>Açıklama</label><input type="text" id="expDesc" /></div>
+        </div>
+        <button type="submit" class="btn b-pri">💾 Kaydet</button>
+        <button type="button" class="btn b-gho" onclick="resetTxForm('expense')">Temizle</button>
+      </form>
+    </div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Tarih</th><th>Kategori</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr></thead><tbody id="expenseTableBody"></tbody></table></div></div>
+  </section>
+
+  <section id="sec-cash" class="sec">
+    <div class="kpis" id="cashKpis"></div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px">Nakit Kasa Giriş / Çıkış</h3>
+      <form onsubmit="saveCashMove(event)">
+        <div class="fg">
+          <div class="fld"><label>Yön</label><select id="cashDir"><option value="income">Kasa Girişi (+)</option><option value="expense">Kasa Çıkışı (-)</option></select></div>
+          <div class="fld"><label>Tutar *</label><input type="number" step="0.01" min="0.01" id="cashAmount" required /></div>
+          <div class="fld"><label>Para Birimi</label><select id="cashCurrency"></select></div>
+          <div class="fld"><label>Tarih *</label><input type="date" id="cashDate" required /></div>
+          <div class="fld"><label>Açıklama *</label><input type="text" id="cashDesc" required /></div>
+        </div>
+        <button type="submit" class="btn b-pri">💵 Kasa Hareketi Ekle</button>
+      </form>
+    </div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Tarih</th><th>Yön</th><th>Açıklama</th><th>Tutar</th><th>İşlem</th></tr></thead><tbody id="cashTableBody"></tbody></table></div></div>
+  </section>
+
+  <section id="sec-banks" class="sec">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px">Yeni Banka Hesabı</h3>
+      <form onsubmit="saveBank(event)">
+        <div class="fg">
+          <div class="fld"><label>Banka Adı *</label><input type="text" id="bankName" required placeholder="Örn: Ziraat Ticari" /></div>
+          <div class="fld"><label>IBAN</label><input type="text" id="bankIban" placeholder="TR00..." /></div>
+          <div class="fld"><label>Para Birimi</label><select id="bankCurrency"></select></div>
+          <div class="fld"><label>Açılış Bakiyesi *</label><input type="number" step="0.01" id="bankOpening" required value="0" /></div>
+        </div>
+        <button type="submit" class="btn b-pri">🏦 Hesap Ekle</button>
+      </form>
+    </div>
+    <div class="kpis" id="bankCardsGrid"></div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Tarih</th><th>Banka</th><th>Tür</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody id="bankTxBody"></tbody></table></div></div>
+  </section>
+
+  <section id="sec-debts" class="sec">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px">Yeni Borç Kaydı</h3>
+      <form onsubmit="saveDebtItem(event,'debt')">
+        <div class="fg">
+          <div class="fld"><label>Alacaklı *</label><input type="text" id="debtParty" required /></div>
+          <div class="fld"><label>Tutar *</label><input type="number" step="0.01" min="0.01" id="debtAmount" required /></div>
+          <div class="fld"><label>Para Birimi</label><select id="debtCurrency"></select></div>
+          <div class="fld"><label>Vade Tarihi *</label><input type="date" id="debtDue" required /></div>
+          <div class="fld"><label>Not</label><input type="text" id="debtDesc" /></div>
+        </div>
+        <button type="submit" class="btn b-pri">🧾 Borç Kaydet</button>
+      </form>
+    </div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Alacaklı</th><th>Vade</th><th>Toplam</th><th>Ödenen</th><th>Kalan</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="debtTableBody"></tbody></table></div></div>
+  </section>
+  <section id="sec-receivables" class="sec">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px">Yeni Alacak Kaydı</h3>
+      <form onsubmit="saveDebtItem(event,'receivable')">
+        <div class="fg">
+          <div class="fld"><label>Müşteri *</label><input type="text" id="recParty" required /></div>
+          <div class="fld"><label>Tutar *</label><input type="number" step="0.01" min="0.01" id="recAmount" required /></div>
+          <div class="fld"><label>Para Birimi</label><select id="recCurrency"></select></div>
+          <div class="fld"><label>Vade Tarihi *</label><input type="date" id="recDue" required /></div>
+          <div class="fld"><label>Not</label><input type="text" id="recDesc" /></div>
+        </div>
+        <button type="submit" class="btn b-ok">🤝 Alacak Kaydet</button>
+      </form>
+    </div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Müşteri</th><th>Vade</th><th>Toplam</th><th>Tahsil</th><th>Kalan</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="recTableBody"></tbody></table></div></div>
+  </section>
+
+  <section id="sec-budgets" class="sec">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;margin-bottom:10px">Aylık Kategori Bütçesi</h3>
+      <form onsubmit="saveBudget(event)">
+        <div class="fg">
+          <div class="fld"><label>Ay *</label><input type="month" id="budMonth" required /></div>
+          <div class="fld"><label>Kategori</label><select id="budCategory"><option>Kira &amp; Aidat</option><option>Personel &amp; Maaş</option><option>Vergi &amp; SGK</option><option>Fatura &amp; Abonelik</option><option>Tedarik &amp; Malzeme</option><option>Pazarlama</option><option>Ulaşım &amp; Yemek</option><option>Diğer Gider</option></select></div>
+          <div class="fld"><label>Bütçe Limiti *</label><input type="number" step="0.01" min="1" id="budLimit" required /></div>
+          <div class="fld"><label>Para Birimi</label><select id="budCurrency"></select></div>
+        </div>
+        <button type="submit" class="btn b-pri">🎯 Bütçe Kaydet</button>
+      </form>
+    </div>
+    <div class="kpis" id="budgetCardsGrid"></div>
+  </section>
+
+  <section id="sec-cashflow" class="sec">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="font-size:14px">Nakit Akışı</h3>
+        <select id="cfPeriod" onchange="renderCashflow()"><option value="daily">Günlük</option><option value="weekly">Haftalık</option><option value="monthly" selected>Aylık</option></select>
+      </div>
+      <div class="tw"><table><thead><tr><th>Dönem</th><th>Giriş</th><th>Çıkış</th><th>Net</th><th>Kümülatif</th></tr></thead><tbody id="cashflowBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="sec-pnl" class="sec">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <h3 style="font-size:14.5px">Kâr-Zarar Tablosu</h3>
+        <div style="display:flex;gap:8px"><input type="date" id="pnlStart" onchange="renderPnL()" /><input type="date" id="pnlEnd" onchange="renderPnL()" /></div>
+      </div>
+      <div id="pnlContent"></div>
+    </div>
+  </section>
+
+  <section id="sec-reports" class="sec">
+    <div class="card" style="margin-bottom:12px">
+      <div class="fg">
+        <div class="fld"><label>Başlangıç</label><input type="date" id="repStart" onchange="renderReports()" /></div>
+        <div class="fld"><label>Bitiş</label><input type="date" id="repEnd" onchange="renderReports()" /></div>
+        <div class="fld"><label>Tür</label><select id="repType" onchange="renderReports()"><option value="all">Tümü</option><option value="income">Gelir</option><option value="expense">Gider</option></select></div>
+        <div class="fld"><label>Kategori</label><select id="repCat" onchange="renderReports()"><option value="all">Tümü</option></select></div>
+      </div>
+      <button class="btn b-gho b-sm" onclick="resetReportFilters()">Sıfırla</button>
+      <button class="btn b-pri b-sm" onclick="exportCSV()">📥 CSV İndir</button>
+    </div>
+    <div class="card">
+      <div id="reportSummary" style="margin-bottom:8px;font-size:12.5px;font-weight:700"></div>
+      <div class="tw"><table><thead><tr><th>Tarih</th><th>Tür</th><th>Kategori</th><th>Hesap</th><th>Açıklama</th><th>Tutar</th><th>Ana Birim</th><th>İşlem</th></tr></thead><tbody id="reportTableBody"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<div class="mb" id="rateModal">
+  <div class="mdl">
+    <div class="mh"><h3>💱 Döviz Kurları (1 Birim = ? TRY)</h3><button class="btn b-gho b-sm" onclick="closeModal('rateModal')">✕</button></div>
+    <div class="fg" id="rateInputs"></div>
+    <button class="btn b-ok" style="width:100%;margin-top:8px" onclick="saveRates()">Güncelle</button>
+  </div>
+</div>
+
+<div class="mb" id="payModal">
+  <div class="mdl">
+    <div class="mh"><h3 id="payModalTitle">Ödeme / Tahsilat</h3><button class="btn b-gho b-sm" onclick="closeModal('payModal')">✕</button></div>
+    <form onsubmit="submitDebtPayment(event)">
+      <input type="hidden" id="payItemId" />
+      <div class="fld" style="margin-bottom:8px"><label>Tutar *</label><input type="number" step="0.01" min="0.01" id="payAmount" required /></div>
+      <div class="fld" style="margin-bottom:8px"><label>Hesap *</label><select id="payAccount"></select></div>
+      <div class="fld" style="margin-bottom:10px"><label>Tarih *</label><input type="date" id="payDate" required /></div>
+      <button type="submit" class="btn b-pri" style="width:100%">Onayla</button>
+    </form>
+  </div>
+</div>
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import {
+    getFirestore, collection, doc, setDoc, deleteDoc, getDocs, enableIndexedDbPersistence
+  } from "https://gstatic.com";
+
+  window.FB_CFG = {
+    apiKey: "AIzaSyBxZYXhfJITj6VgHHHKoo58_T0kIYHRJ7U",
+    authDomain: "://firebaseapp.com",
+    projectId: "vuslat-a9bd5",
+    storageBucket: "vuslat-a9bd5.firebasestorage.app",
+    messagingSenderId: "757001180650",
+    appId: "1:757001180650:web:98ed2b7bf251b5ed830e93",
+    measurementId: "G-YTLE4CPMPH"
+  };
+  window.FB_SDK = {
+    initializeApp, getFirestore, collection, doc,
+    setDoc, deleteDoc, getDocs, enableIndexedDbPersistence
+  };
+  window.initAppEngine();
+</script>
+
+<script>
+  const CURRENCIES = {
+    TRY: { symbol: "₺", name: "Türk Lirası" },
+    USD: { symbol: "$", name: "ABD Doları" },
+    EUR: { symbol: "€", name: "Euro" },
+    GBP: { symbol: "£", name: "İngiliz Sterlini" },
+    CHF: { symbol: "Fr", name: "İsviçre Frangı" },
+    SAR: { symbol: "﷼", name: "Suudi Riyali" },
+    AED: { symbol: "د.إ", name: "BAE Dirhemi" }
+  };
+
+  let state = {
+    transactions: [], banks: [], debts: [], budgets: [],
+    rates: JSON.parse(localStorage.getItem("kb_rates") || "null") || {
+      TRY: 1, USD: 38.5, EUR: 41.8, GBP: 49.2, CHF: 43.5, SAR: 10.26, AED: 10.48
+    }
+  };
+  let db = null, idb = null;
+
+  function openIDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("KasaBendeDB", 1);
+      r.onupgradeneeded = e => {
+        const d = e.target.result;
+        ["transactions", "banks", "debts", "budgets", "syncQueue"].forEach(s => {
+          if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
+        });
+      };
+      r.onsuccess = e => { idb = e.target.result; res(idb); };
+      r.onerror = e => rej(e);
+    });
+  }
+
+  function idbPut(s, item) {
+    return new Promise(res => {
+      if (!idb) return res();
+      const tx = idb.transaction(s, "readwrite");
+      tx.objectStore(s).put(item);
+      tx.oncomplete = () => res();
+    });
+  }
+
+  function idbDel(s, id) {
+    return new Promise(res => {
+      if (!idb) return res();
+      const tx = idb.transaction(s, "readwrite");
+      tx.objectStore(s).delete(id);
+      tx.oncomplete = () => res();
+    });
+  }
+
+  function idbAll(s) {
+    return new Promise(res => {
+      if (!idb) return res([]);
+      const r = idb.transaction(s, "readonly").objectStore(s).getAll();
+      r.onsuccess = () => res(r.result || []);
+      r.onerror = () => res([]);
+    });
+  }
+  async function connectFirebase() {
+    updateNetUI(false);
+    if (!window.FB_CFG || !window.FB_SDK) return;
+    try {
+      const app = window.FB_SDK.initializeApp(window.FB_CFG);
+      db = window.FB_SDK.getFirestore(app);
+      try { await window.FB_SDK.enableIndexedDbPersistence(db); } catch (_) {}
+      await syncFromFS();
+      await flushQueue();
+      updateNetUI(true);
+    } catch (_) {
+      db = null;
+      updateNetUI(false);
+    }
+  }
+
+  async function persistRecord(col, rec) {
+    await idbPut(col, rec);
+    if (db && navigator.onLine) {
+      try {
+        await window.FB_SDK.setDoc(window.FB_SDK.doc(db, "kb_" + col, rec.id), rec);
+      } catch (_) {
+        await idbPut("syncQueue", { id: col + "_" + rec.id, act: "put", col, rec });
+      }
+    } else {
+      await idbPut("syncQueue", { id: col + "_" + rec.id, act: "put", col, rec });
+    }
+  }
+
+  async function removeRecord(col, id) {
+    await idbDel(col, id);
+    if (db && navigator.onLine) {
+      try {
+        await window.FB_SDK.deleteDoc(window.FB_SDK.doc(db, "kb_" + col, id));
+      } catch (_) {
+        await idbPut("syncQueue", { id: col + "_" + id, act: "del", col, docId: id });
+      }
+    } else {
+      await idbPut("syncQueue", { id: col + "_" + id, act: "del", col, docId: id });
+    }
+  }
+
+  async function flushQueue() {
+    if (!db || !navigator.onLine) return;
+    const qList = await idbAll("syncQueue");
+    for (const q of qList) {
+      try {
+        if (q.act === "put") {
+          await window.FB_SDK.setDoc(window.FB_SDK.doc(db, "kb_" + q.col, q.rec.id), q.rec);
+        } else {
+          await window.FB_SDK.deleteDoc(window.FB_SDK.doc(db, "kb_" + q.col, q.docId));
+        }
+        await idbDel("syncQueue", q.id);
+      } catch (_) {}
+    }
+  }
+
+  async function syncFromFS() {
+    if (!db || !navigator.onLine) return;
+    for (const col of ["transactions", "banks", "debts", "budgets"]) {
+      const snap = await window.FB_SDK.getDocs(window.FB_SDK.collection(db, "kb_" + col));
+      if (!snap.empty) {
+        const arr = [];
+        for (const d of snap.docs) { arr.push(d.data()); await idbPut(col, d.data()); }
+        state[col] = arr;
+      }
+    }
+  }
+
+  function updateNetUI(fbOk = !!db) {
+    const dot = document.getElementById("netDot");
+    const txt = document.getElementById("netText");
+    if (navigator.onLine && fbOk) {
+      dot.className = "dot on"; txt.textContent = "Çevrimiçi • Firestore";
+    } else if (navigator.onLine) {
+      dot.className = "dot on"; txt.textContent = "Çevrimiçi • IndexedDB";
+    } else {
+      dot.className = "dot"; txt.textContent = "Çevrimdışı • IndexedDB";
+    }
+  }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function todayISO() { return new Date().toISOString().slice(0, 10); }
+  function toBase(amt, cur) {
+    const b = document.getElementById("baseCurrency").value || "TRY";
+    return (Number(amt) * (state.rates[cur] || 1)) / (state.rates[b] || 1);
+  }
+  function fmt(amt, cur) {
+    const c = cur || document.getElementById("baseCurrency").value || "TRY";
+    const s = CURRENCIES[c] ? CURRENCIES[c].symbol : c;
+    return Number(amt || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + s;
+  }
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+  function populateSelects() {
+    const cIds = ["incCurrency", "expCurrency", "cashCurrency", "bankCurrency", "debtCurrency", "recCurrency", "budCurrency"];
+    cIds.forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const p = sel.value || "TRY";
+      sel.innerHTML = Object.keys(CURRENCIES).map(c => `<option value="${c}">${c} (${CURRENCIES[c].symbol})</option>`).join("");
+      sel.value = p;
+    });
+
+    const accOpts = [`<option value="cash">💵 Ana Nakit Kasa</option>`]
+      .concat(state.banks.map(b => `<option value="bank:${b.id}">🏦 ${esc(b.name)} (${b.currency})</option>`))
+      .join("");
+    ["incAccount", "expAccount", "payAccount"].forEach(id => {
+      const sel = document.getElementById(id);
+      if (sel) { const p = sel.value; sel.innerHTML = accOpts; if (p) sel.value = p; }
+    });
+
+    const cats = Array.from(new Set(state.transactions.map(t => t.category)));
+    const rc = document.getElementById("repCat");
+    if (rc) {
+      const p = rc.value || "all";
+      rc.innerHTML = `<option value="all">Tümü</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      rc.value = p;
+    }
+  }
+
+  function accountLabel(acc) {
+    if (!acc || acc === "cash") return "💵 Ana Nakit Kasa";
+    if (acc.startsWith("bank:")) {
+      const b = state.banks.find(x => x.id === acc.slice(5));
+      return b ? "🏦 " + b.name : "🏦 Silinmiş Banka";
+    }
+    return acc;
+  }
+
+  async function saveTransaction(e, type) {
+    e.preventDefault();
+    const p = type === "income" ? "inc" : "exp";
+    const amount = parseFloat(document.getElementById(p + "Amount").value);
+    if (!amount || amount <= 0) return alert("Geçerli tutar giriniz.");
+    const editId = document.getElementById(p + "EditId").value;
+    const rec = {
+      id: editId || uid(), type, amount,
+      currency: document.getElementById(p + "Currency").value,
+      category: document.getElementById(p + "Category").value,
+      account: document.getElementById(p + "Account").value,
+      date: document.getElementById(p + "Date").value,
+      desc: document.getElementById(p + "Desc").value.trim(),
+      createdAt: Date.now()
+    };
+    if (editId) {
+      const idx = state.transactions.findIndex(t => t.id === editId);
+      if (idx > -1) state.transactions[idx] = rec;
+    } else state.transactions.push(rec);
+    await persistRecord("transactions", rec);
+    resetTxForm(type);
+    renderAll();
+  }
+
+  function editTransaction(id) {
+    const tx = state.transactions.find(t => t.id === id);
+    if (!tx) return;
+    switchSection(tx.type);
+    const p = tx.type === "income" ? "inc" : "exp";
+    document.getElementById(p + "FormTitle").textContent = tx.type === "income" ? "Geliri Düzenle" : "Gideri Düzenle";
+    document.getElementById(p + "EditId").value = tx.id;
+    document.getElementById(p + "Amount").value = tx.amount;
+    document.getElementById(p + "Currency").value = tx.currency;
+    document.getElementById(p + "Category").value = tx.category;
+    document.getElementById(p + "Account").value = tx.account;
+    document.getElementById(p + "Date").value = tx.date;
+    document.getElementById(p + "Desc").value = tx.desc;
+  }
+
+  function resetTxForm(type) {
+    const p = type === "income" ? "inc" : "exp";
+    document.getElementById(p + "FormTitle").textContent = type === "income" ? "Yeni Gelir Kaydı" : "Yeni Gider Kaydı";
+    document.getElementById(p + "EditId").value = "";
+    document.getElementById(type + "Form").reset();
+    document.getElementById(p + "Date").value = todayISO();
+  }
+
+  async function deleteTransaction(id) {
+    if (!confirm("Bu işlemi silmek istediğinize emin misiniz?")) return;
+    state.transactions = state.transactions.filter(t => t.id !== id);
+    await removeRecord("transactions", id);
+    renderAll();
+  }
+
+  async function saveCashMove(e) {
+    e.preventDefault();
+    const amount = parseFloat(document.getElementById("cashAmount").value);
+    if (!amount || amount <= 0) return alert("Geçerli tutar giriniz.");
+    const dir = document.getElementById("cashDir").value;
+    const rec = {
+      id: uid(), type: dir, amount,
+      currency: document.getElementById("cashCurrency").value,
+      category: dir === "income" ? "Kasa Girişi" : "Kasa Çıkışı",
+      account: "cash", date: document.getElementById("cashDate").value,
+      desc: document.getElementById("cashDesc").value.trim(), createdAt: Date.now()
+    };
+    state.transactions.push(rec);
+    await persistRecord("transactions", rec);
+    e.target.reset();
+    document.getElementById("cashDate").value = todayISO();
+    renderAll();
+  }
+
+  async function saveBank(e) {
+    e.preventDefault();
+    const name = document.getElementById("bankName").value.trim();
+    if (!name) return alert("Banka adı zorunludur.");
+    const rec = {
+      id: uid(), name,
+      iban: document.getElementById("bankIban").value.trim(),
+      currency: document.getElementById("bankCurrency").value,
+      opening: parseFloat(document.getElementById("bankOpening").value) || 0
+    };
+    state.banks.push(rec);
+    await persistRecord("banks", rec);
+    e.target.reset();
+    renderAll();
+  }
+
+  async function deleteBank(id) {
+    if (!confirm("Bu banka hesabını silmek istediğinize emin misiniz?")) return;
+    state.banks = state.banks.filter(b => b.id !== id);
+    await removeRecord("banks", id);
+    renderAll();
+  }
+  async function saveDebtItem(e, kind) {
+    e.preventDefault();
+    const p = kind === "debt" ? "debt" : "rec";
+    const amount = parseFloat(document.getElementById(p + "Amount").value);
+    if (!amount || amount <= 0) return alert("Geçerli tutar giriniz.");
+    const rec = {
+      id: uid(), kind, amount, paid: 0,
+      party: document.getElementById(p + "Party").value.trim(),
+      currency: document.getElementById(p + "Currency").value,
+      due: document.getElementById(p + "Due").value,
+      desc: document.getElementById(p + "Desc").value.trim()
+    };
+    state.debts.push(rec);
+    await persistRecord("debts", rec);
+    e.target.reset();
+    renderAll();
+  }
+
+  function openPayModal(id) {
+    const item = state.debts.find(d => d.id === id);
+    if (!item) return;
+    const rem = Math.max(0, item.amount - item.paid);
+    document.getElementById("payModalTitle").textContent =
+      (item.kind === "debt" ? "Borç Ödemesi: " : "Tahsilat: ") + item.party;
+    document.getElementById("payItemId").value = id;
+    document.getElementById("payAmount").value = rem.toFixed(2);
+    document.getElementById("payAmount").max = rem.toFixed(2);
+    document.getElementById("payDate").value = todayISO();
+    document.getElementById("payModal").style.display = "grid";
+  }
+
+  async function submitDebtPayment(e) {
+    e.preventDefault();
+    const id = document.getElementById("payItemId").value;
+    const payAmt = parseFloat(document.getElementById("payAmount").value);
+    const item = state.debts.find(d => d.id === id);
+    if (!item || !payAmt || payAmt <= 0) return;
+    if (payAmt > item.amount - item.paid + 0.001) {
+      return alert("Kalan tutardan fazla ödeme girilemez.");
+    }
+    item.paid = Number((item.paid + payAmt).toFixed(2));
+    await persistRecord("debts", item);
+
+    const tx = {
+      id: uid(),
+      type: item.kind === "debt" ? "expense" : "income",
+      amount: payAmt,
+      currency: item.currency,
+      category: item.kind === "debt" ? "Borç Ödemesi" : "Alacak Tahsilatı",
+      account: document.getElementById("payAccount").value,
+      date: document.getElementById("payDate").value,
+      desc: item.party + (item.desc ? " - " + item.desc : ""),
+      createdAt: Date.now()
+    };
+    state.transactions.push(tx);
+    await persistRecord("transactions", tx);
+    closeModal("payModal");
+    renderAll();
+  }
+
+  async function deleteDebtItem(id) {
+    if (!confirm("Bu kaydı silmek istediğinize emin misiniz?")) return;
+    state.debts = state.debts.filter(d => d.id !== id);
+    await removeRecord("debts", id);
+    renderAll();
+  }
+
+  async function saveBudget(e) {
+    e.preventDefault();
+    const limit = parseFloat(document.getElementById("budLimit").value);
+    if (!limit || limit <= 0) return alert("Geçerli limit giriniz.");
+    const month = document.getElementById("budMonth").value;
+    const category = document.getElementById("budCategory").value;
+    const old = state.budgets.find(b => b.month === month && b.category === category);
+    const rec = {
+      id: old ? old.id : uid(), month, category, limit,
+      currency: document.getElementById("budCurrency").value
+    };
+    if (old) Object.assign(old, rec);
+    else state.budgets.push(rec);
+    await persistRecord("budgets", rec);
+    e.target.reset();
+    document.getElementById("budMonth").value = todayISO().slice(0, 7);
+    renderAll();
+  }
+
+  async function deleteBudget(id) {
+    if (!confirm("Bu bütçeyi silmek istediğinize emin misiniz?")) return;
+    state.budgets = state.budgets.filter(b => b.id !== id);
+    await removeRecord("budgets", id);
+    renderAll();
+  }
+
+  function calcMetrics() {
+    let totalInc = 0, totalExp = 0, cashBal = 0, bankBal = 0;
+    let pendingDebt = 0, pendingRec = 0;
+    state.transactions.forEach(t => {
+      const v = toBase(t.amount, t.currency);
+      if (t.type === "income") {
+        totalInc += v;
+        if (t.account === "cash") cashBal += v; else bankBal += v;
+      } else {
+        totalExp += v;
+        if (t.account === "cash") cashBal -= v; else bankBal -= v;
+      }
+    });
+    state.banks.forEach(b => { bankBal += toBase(b.opening, b.currency); });
+    state.debts.forEach(d => {
+      const rem = toBase(Math.max(0, d.amount - d.paid), d.currency);
+      if (d.kind === "debt") pendingDebt += rem; else pendingRec += rem;
+    });
+    return {
+      totalBal: cashBal + bankBal, totalInc, totalExp,
+      netProfit: totalInc - totalExp, cashBal, bankBal,
+      pendingDebt, pendingRec
+    };
+  }
+  function renderDashboard() {
+    const m = calcMetrics();
+    const kpis = [
+      { t: "Toplam Bakiye", v: fmt(m.totalBal), c: m.totalBal >= 0 ? "pos" : "neg", s: "Kasa + Bankalar" },
+      { t: "Toplam Gelir", v: fmt(m.totalInc), c: "pos", s: "Tüm gelirler" },
+      { t: "Toplam Gider", v: fmt(m.totalExp), c: "neg", s: "Tüm giderler" },
+      { t: "Net Kâr / Zarar", v: fmt(m.netProfit), c: m.netProfit >= 0 ? "pos" : "neg", s: m.netProfit >= 0 ? "Kâr" : "Zarar" },
+      { t: "Kasa Bakiyesi", v: fmt(m.cashBal), c: "", s: "Nakit kasa" },
+      { t: "Banka Bakiyesi", v: fmt(m.bankBal), c: "", s: state.banks.length + " banka" },
+      { t: "Bekleyen Borç", v: fmt(m.pendingDebt), c: "wrn", s: "Ödenecek" },
+      { t: "Bekleyen Alacak", v: fmt(m.pendingRec), c: "pos", s: "Tahsil edilecek" }
+    ];
+    document.getElementById("dashKpis").innerHTML = kpis.map(k => `
+      <div class="card">
+        <div class="kt">${k.t}</div>
+        <div class="kv ${k.c}">${k.v}</div>
+        <div class="ks">${k.s}</div>
+      </div>`).join("");
+
+    const sorted = [...state.transactions]
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+      .slice(0, 8);
+    document.getElementById("recentTxBody").innerHTML = sorted.length ? sorted.map(t => `
+      <tr>
+        <td>${t.date}</td>
+        <td><span class="bdg ${t.type === "income" ? "bi" : "be"}">${t.type === "income" ? "Gelir" : "Gider"}</span></td>
+        <td>${esc(t.category)}</td>
+        <td>${esc(accountLabel(t.account))}</td>
+        <td>${esc(t.desc || "-")}</td>
+        <td class="${t.type === "income" ? "pos" : "neg"}"><b>${t.type === "income" ? "+" : "-"}${fmt(t.amount, t.currency)}</b></td>
+      </tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--mut)">İşlem yok.</td></tr>`;
+
+    drawCharts();
+  }
+
+  function drawCharts() {
+    const c1 = document.getElementById("mainChart");
+    const ctx1 = c1.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    c1.width = c1.clientWidth * dpr; c1.height = 210 * dpr;
+    ctx1.scale(dpr, dpr);
+    const W = c1.clientWidth, H = 210;
+    ctx1.clearRect(0, 0, W, H);
+
+    const months = [], now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      months.push(new Date(now.getFullYear(), now.getMonth() - i, 1).toISOString().slice(0, 7));
+    }
+    const incD = months.map(m => state.transactions.filter(t => t.type === "income" && t.date.startsWith(m)).reduce((s, t) => s + toBase(t.amount, t.currency), 0));
+    const expD = months.map(m => state.transactions.filter(t => t.type === "expense" && t.date.startsWith(m)).reduce((s, t) => s + toBase(t.amount, t.currency), 0));
+    const maxV = Math.max(10, ...incD, ...expD);
+    const pad = 28, slot = (W - pad * 2) / months.length, bw = Math.min(18, slot * 0.3);
+
+    months.forEach((m, i) => {
+      const cx = pad + slot * i + slot / 2;
+      const h1 = ((H - pad * 2) * incD[i]) / maxV;
+      const h2 = ((H - pad * 2) * expD[i]) / maxV;
+      ctx1.fillStyle = "#10b981"; ctx1.fillRect(cx - bw - 2, H - pad - h1, bw, h1);
+      ctx1.fillStyle = "#f43f5e"; ctx1.fillRect(cx + 2, H - pad - h2, bw, h2);
+      ctx1.fillStyle = "#94a3b8"; ctx1.font = "10px sans-serif"; ctx1.textAlign = "center";
+      ctx1.fillText(m.slice(5) + "/" + m.slice(2, 4), cx, H - 8);
+    });
+
+    const c2 = document.getElementById("catChart");
+    const ctx2 = c2.getContext("2d");
+    c2.width = c2.clientWidth * dpr; c2.height = 210 * dpr;
+    ctx2.scale(dpr, dpr);
+    const W2 = c2.clientWidth, H2 = 210;
+    ctx2.clearRect(0, 0, W2, H2);
+
+    const cm = {};
+    state.transactions.filter(t => t.type === "expense").forEach(t => {
+      cm[t.category] = (cm[t.category] || 0) + toBase(t.amount, t.currency);
+    });
+    const ent = Object.entries(cm).sort((a, b) => b - a);
+    const tot = ent.reduce((s, e) => s + e, 0);
+    const pal = ["#38bdf8", "#818cf8", "#f43f5e", "#f59e0b", "#10b981", "#ec4899"];
+    if (!tot) {
+      ctx2.fillStyle = "#94a3b8"; ctx2.font = "12px sans-serif"; ctx2.textAlign = "center";
+      ctx2.fillText("Gider kaydı bekleniyor.", W2 / 2, H2 / 2);
+      return;
+    }
+    let ang = -Math.PI / 2;
+    const r = Math.min(W2 * 0.25, 65), cx2 = r + 20, cy2 = H2 / 2;
+    ent.forEach(([cat, val], i) => {
+      const sl = (val / tot) * Math.PI * 2;
+      ctx2.beginPath(); ctx2.moveTo(cx2, cy2);
+      ctx2.arc(cx2, cy2, r, ang, ang + sl);
+      ctx2.fillStyle = pal[i % pal.length]; ctx2.fill();
+      ang += sl;
+      if (i < 5) {
+        const ly = 28 + i * 25;
+        ctx2.fillStyle = pal[i % pal.length]; ctx2.fillRect(cx2 + r + 16, ly - 8, 9, 9);
+        ctx2.fillStyle = "#e2e8f0"; ctx2.font = "11px sans-serif"; ctx2.textAlign = "left";
+        ctx2.fillText(`${cat} (%${Math.round((val / tot) * 100)})`, cx2 + r + 30, ly);
+      }
+    });
+    ctx2.beginPath(); ctx2.arc(cx2, cy2, r * 0.52, 0, Math.PI * 2); ctx2.fillStyle = "#0e1525"; ctx2.fill();
+  }
+  function renderTxTables() {
+    ["income", "expense"].forEach(type => {
+      const rows = state.transactions
+        .filter(t => t.type === type)
+        .sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById(type + "TableBody").innerHTML = rows.length ? rows.map(t => `
+        <tr>
+          <td>${t.date}</td>
+          <td>${esc(t.category)}</td>
+          <td>${esc(accountLabel(t.account))}</td>
+          <td>${esc(t.desc || "-")}</td>
+          <td class="${type === "income" ? "pos" : "neg"}"><b>${fmt(t.amount, t.currency)}</b></td>
+          <td>
+            <button class="btn b-gho b-sm" onclick="editTransaction('${t.id}')">✏️</button>
+            <button class="btn b-err b-sm" onclick="deleteTransaction('${t.id}')">🗑️</button>
+          </td>
+        </tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--mut)">Kayıt yok.</td></tr>`;
+    });
+  }
+
+  function renderCash() {
+    const txs = state.transactions.filter(t => t.account === "cash").sort((a, b) => b.date.localeCompare(a.date));
+    const byC = {};
+    txs.forEach(t => { byC[t.currency] = (byC[t.currency] || 0) + (t.type === "income" ? t.amount : -t.amount); });
+    const m = calcMetrics();
+    document.getElementById("cashKpis").innerHTML =
+      `<div class="card"><div class="kt">Toplam Kasa</div><div class="kv pos">${fmt(m.cashBal)}</div></div>` +
+      Object.entries(byC).map(([c, v]) => `
+        <div class="card"><div class="kt">${c} Kasa</div><div class="kv ${v >= 0 ? "pos" : "neg"}">${fmt(v, c)}</div></div>
+      `).join("");
+
+    document.getElementById("cashTableBody").innerHTML = txs.length ? txs.map(t => `
+      <tr>
+        <td>${t.date}</td>
+        <td><span class="bdg ${t.type === "income" ? "bi" : "be"}">${t.type === "income" ? "Giriş" : "Çıkış"}</span></td>
+        <td>${esc(t.desc || t.category)}</td>
+        <td class="${t.type === "income" ? "pos" : "neg"}"><b>${fmt(t.amount, t.currency)}</b></td>
+        <td><button class="btn b-err b-sm" onclick="deleteTransaction('${t.id}')">🗑️</button></td>
+      </tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:var(--mut)">Hareket yok.</td></tr>`;
+  }
+
+  function renderBanks() {
+    document.getElementById("bankCardsGrid").innerHTML = state.banks.length ? state.banks.map(b => {
+      const mv = state.transactions.filter(t => t.account === "bank:" + b.id);
+      const net = mv.reduce((s, t) => s + (t.type === "income" ? t.amount : -t.amount), Number(b.opening || 0));
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between">
+            <div>
+              <div class="kt">${esc(b.name)}</div>
+              <div class="kv ${net >= 0 ? "pos" : "neg"}">${fmt(net, b.currency)}</div>
+              <div class="ks">${esc(b.iban || "-")}</div>
+            </div>
+            <button class="btn b-err b-sm" onclick="deleteBank('${b.id}')">🗑️</button>
+          </div>
+        </div>`;
+    }).join("") : `<div class="card"><p style="color:var(--mut);font-size:12px">Banka hesabı yok.</p></div>`;
+
+    const bTxs = state.transactions.filter(t => t.account && t.account.startsWith("bank:")).sort((a, b) => b.date.localeCompare(a.date));
+    document.getElementById("bankTxBody").innerHTML = bTxs.length ? bTxs.map(t => `
+      <tr>
+        <td>${t.date}</td>
+        <td>${esc(accountLabel(t.account))}</td>
+        <td><span class="bdg ${t.type === "income" ? "bi" : "be"}">${t.type === "income" ? "Giriş" : "Çıkış"}</span></td>
+        <td>${esc(t.category)}</td>
+        <td>${esc(t.desc || "-")}</td>
+        <td class="${t.type === "income" ? "pos" : "neg"}"><b>${fmt(t.amount, t.currency)}</b></td>
+      </tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--mut)">Hareket yok.</td></tr>`;
+  }
+
+  function renderDebts() {
+    [["debt", "debtTableBody", "Öde"], ["receivable", "recTableBody", "Tahsil Et"]].forEach(([k, bid, lbl]) => {
+      const list = state.debts.filter(d => d.kind === k).sort((a, b) => a.due.localeCompare(b.due));
+      document.getElementById(bid).innerHTML = list.length ? list.map(d => {
+        const rem = Math.max(0, d.amount - d.paid);
+        const done = rem <= 0.009;
+        const late = !done && d.due < todayISO();
+        return `
+          <tr>
+            <td><b>${esc(d.party)}</b></td>
+            <td>${d.due}</td>
+            <td>${fmt(d.amount, d.currency)}</td>
+            <td class="pos">${fmt(d.paid, d.currency)}</td>
+            <td class="${done ? "" : "wrn"}"><b>${fmt(rem, d.currency)}</b></td>
+            <td><span class="bdg ${done ? "bi" : late ? "be" : "bw"}">${done ? "Kapandı" : late ? "Gecikmiş" : "Açık"}</span></td>
+            <td>
+              ${!done ? `<button class="btn b-pri b-sm" onclick="openPayModal('${d.id}')">${lbl}</button>` : ""}
+              <button class="btn b-err b-sm" onclick="deleteDebtItem('${d.id}')">🗑️</button>
+            </td>
+          </tr>`;
+      }).join("") : `<tr><td colspan="7" style="text-align:center;color:var(--mut)">Kayıt yok.</td></tr>`;
+    });
+  }
+
+  function renderBudgets() {
+    document.getElementById("budgetCardsGrid").innerHTML = state.budgets.length ? state.budgets.map(b => {
+      const sp = state.transactions
+        .filter(t => t.type === "expense" && t.category === b.category && t.date.startsWith(b.month))
+        .reduce((s, t) => s + toBase(t.amount, t.currency), 0);
+      const lm = toBase(b.limit, b.currency);
+      const pct = lm > 0 ? Math.min(100, Math.round((sp / lm) * 100)) : 0;
+      const ov = sp > lm;
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between">
+            <span class="kt">${esc(b.category)} • ${b.month}</span>
+            <button class="btn b-err b-sm" onclick="deleteBudget('${b.id}')">🗑️</button>
+          </div>
+          <div class="kv ${ov ? "neg" : ""}" style="font-size:16px">${fmt(sp)} / ${fmt(lm)}</div>
+          <div class="pb"><div class="pf" style="width:${pct}%;${ov ? "background:var(--err)" : ""}"></div></div>
+          <div class="ks">${ov ? "⚠️ Limit aşıldı!" : `Kullanım: %${pct}`}</div>
+        </div>`;
+    }).join("") : `<div class="card"><p style="color:var(--mut);font-size:12px">Bütçe hedefi yok.</p></div>`;
+  }
+  function renderCashflow() {
+    const mode = document.getElementById("cfPeriod").value;
+    const b = {};
+    state.transactions.forEach(t => {
+      let k = t.date;
+      if (mode === "monthly") k = t.date.slice(0, 7);
+      else if (mode === "weekly") {
+        const d = new Date(t.date);
+        d.setDate(d.getDate() - (d.getDay() || 7) + 1);
+        k = d.toISOString().slice(0, 10) + " Haftası";
+      }
+      if (!b[k]) b[k] = { i: 0, e: 0 };
+      const v = toBase(t.amount, t.currency);
+      if (t.type === "income") b[k].i += v; else b[k].e += v;
+    });
+    let cum = 0;
+    const keys = Object.keys(b).sort();
+    document.getElementById("cashflowBody").innerHTML = keys.length ? keys.map(k => {
+      const net = b[k].i - b[k].e;
+      cum += net;
+      return `
+        <tr>
+          <td><b>${k}</b></td>
+          <td class="pos">+${fmt(b[k].i)}</td>
+          <td class="neg">-${fmt(b[k].e)}</td>
+          <td class="${net >= 0 ? "pos" : "neg"}"><b>${fmt(net)}</b></td>
+          <td><b>${fmt(cum)}</b></td>
+        </tr>`;
+    }).join("") : `<tr><td colspan="5" style="text-align:center;color:var(--mut)">Veri yok.</td></tr>`;
+  }
+
+  function renderPnL() {
+    const s = document.getElementById("pnlStart").value;
+    const e = document.getElementById("pnlEnd").value;
+    const list = state.transactions.filter(t => (!s || t.date >= s) && (!e || t.date <= e));
+    const ic = {}, ec = {};
+    let ti = 0, te = 0;
+    list.forEach(t => {
+      const v = toBase(t.amount, t.currency);
+      if (t.type === "income") { ti += v; ic[t.category] = (ic[t.category] || 0) + v; }
+      else { te += v; ec[t.category] = (ec[t.category] || 0) + v; }
+    });
+    const net = ti - te;
+    const mrg = ti > 0 ? ((net / ti) * 100).toFixed(1) : "0.0";
+    document.getElementById("pnlContent").innerHTML = `
+      <div class="g2">
+        <div>
+          <h4 style="color:var(--ok);margin-bottom:6px;font-size:13px">GELİRLER</h4>
+          <table><tbody>
+            ${Object.entries(ic).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="pos" style="text-align:right">${fmt(v)}</td></tr>`).join("")}
+            <tr><th>TOPLAM GELİR</th><th class="pos" style="text-align:right">${fmt(ti)}</th></tr>
+          </tbody></table>
+        </div>
+        <div>
+          <h4 style="color:var(--err);margin-bottom:6px;font-size:13px">GİDERLER</h4>
+          <table><tbody>
+            ${Object.entries(ec).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="neg" style="text-align:right">${fmt(v)}</td></tr>`).join("")}
+            <tr><th>TOPLAM GİDER</th><th class="neg" style="text-align:right">${fmt(te)}</th></tr>
+          </tbody></table>
+        </div>
+      </div>
+      <div class="card" style="background:var(--elev);margin-top:8px;display:flex;justify-content:space-between">
+        <div><span class="kt">NET KÂR / ZARAR</span><div class="kv ${net >= 0 ? "pos" : "neg"}">${fmt(net)}</div></div>
+        <div><span class="kt">KÂR MARJI</span><div class="kv">${mrg}%</div></div>
+      </div>`;
+  }
+
+  function getFilteredReports() {
+    const s = document.getElementById("repStart").value;
+    const e = document.getElementById("repEnd").value;
+    const tp = document.getElementById("repType").value;
+    const cat = document.getElementById("repCat").value;
+    return state.transactions.filter(t =>
+      (!s || t.date >= s) && (!e || t.date <= e) &&
+      (tp === "all" || t.type === tp) && (cat === "all" || t.category === cat)
+    ).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  function renderReports() {
+    const rows = getFilteredReports();
+    const inc = rows.filter(t => t.type === "income").reduce((s, t) => s + toBase(t.amount, t.currency), 0);
+    const exp = rows.filter(t => t.type === "expense").reduce((s, t) => s + toBase(t.amount, t.currency), 0);
+    document.getElementById("reportSummary").innerHTML =
+      `Kayıt: ${rows.length} | <span class="pos">Gelir: ${fmt(inc)}</span> | <span class="neg">Gider: ${fmt(exp)}</span> | Net: ${fmt(inc - exp)}`;
+    document.getElementById("reportTableBody").innerHTML = rows.length ? rows.map(t => `
+      <tr>
+        <td>${t.date}</td>
+        <td><span class="bdg ${t.type === "income" ? "bi" : "be"}">${t.type === "income" ? "Gelir" : "Gider"}</span></td>
+        <td>${esc(t.category)}</td>
+        <td>${esc(accountLabel(t.account))}</td>
+        <td>${esc(t.desc || "-")}</td>
+        <td>${fmt(t.amount, t.currency)}</td>
+        <td class="${t.type === "income" ? "pos" : "neg"}"><b>${fmt(toBase(t.amount, t.currency))}</b></td>
+        <td>
+          <button class="btn b-gho b-sm" onclick="editTransaction('${t.id}')">✏️</button>
+          <button class="btn b-err b-sm" onclick="deleteTransaction('${t.id}')">🗑️</button>
+        </td>
+      </tr>`).join("") : `<tr><td colspan="8" style="text-align:center;color:var(--mut)">Kayıt yok.</td></tr>`;
+  }
+
+  function resetReportFilters() {
+    ["repStart", "repEnd"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("repType").value = "all";
+    document.getElementById("repCat").value = "all";
+    renderReports();
+  }
+
+  function exportCSV() {
+    const lines = ["Tarih;Tur;Kategori;Hesap;Aciklama;Tutar;Birim"].concat(
+      getFilteredReports().map(t => [
+        t.date, t.type === "income" ? "Gelir" : "Gider", t.category,
+        accountLabel(t.account), `"${(t.desc || "").replace(/"/g, '""')}"`,
+        String(t.amount).replace(".", ","), t.currency
+      ].join(";"))
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = `KasaBende_${todayISO()}.csv`;
+    a.click();
+  }
+
+  function switchSection(sec) {
+    document.querySelectorAll(".sec").forEach(el => el.classList.remove("active"));
+    document.getElementById("sec-" + sec).classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.sec === sec);
+      if (b.dataset.sec === sec) document.getElementById("pageTitle").textContent = b.textContent.replace(/^[^\s]+\s/, "");
+    });
+    document.getElementById("sidebar").classList.remove("open");
+    if (sec === "dashboard") drawCharts();
+  }
+
+  function toggleSidebar() { document.getElementById("sidebar").classList.toggle("open"); }
+  function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+  function openRateModal() {
+    document.getElementById("rateInputs").innerHTML = Object.keys(CURRENCIES).filter(c => c !== "TRY").map(c =>
+      `<div class="fld"><label>1 ${c} = ? TRY</label><input type="number" step="0.0001" id="rate_${c}" value="${state.rates[c]}" /></div>`
+    ).join("");
+    document.getElementById("rateModal").style.display = "grid";
+  }
+
+  function saveRates() {
+    Object.keys(CURRENCIES).filter(c => c !== "TRY").forEach(c => {
+      const v = parseFloat(document.getElementById("rate_" + c).value);
+      if (v > 0) state.rates[c] = v;
+    });
+    localStorage.setItem("kb_rates", JSON.stringify(state.rates));
+    closeModal("rateModal");
+    renderAll();
+  }
+
+  function renderAll() {
+    populateSelects(); renderDashboard(); renderTxTables();
+    renderCash(); renderBanks(); renderDebts(); renderBudgets();
+    renderCashflow(); renderPnL(); renderReports();
+  }
+
+  window.initAppEngine = async function() {
+    document.getElementById("todayDate").textContent = new Date().toLocaleDateString("tr-TR", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    ["incDate", "expDate", "cashDate", "debtDue", "recDue"].forEach(id => document.getElementById(id).value = todayISO());
+    document.getElementById("budMonth").value = todayISO().slice(0, 7);
+    document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchSection(b.dataset.sec)));
+
+    await openIDB();
+    state.transactions = await idbAll("transactions");
+    state.banks = await idbAll("banks");
+    state.debts = await idbAll("debts");
+    state.budgets = await idbAll("budgets");
+
+    renderAll();
+    await connectFirebase();
+    renderAll();
+
+    window.addEventListener("online", async () => { updateNetUI(); await flushQueue(); await syncFromFS(); renderAll(); });
+    window.addEventListener("offline", () => updateNetUI(false));
+    window.addEventListener("resize", drawCharts);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  };
+</script>
+</body>
+</html>
